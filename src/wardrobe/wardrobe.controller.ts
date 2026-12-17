@@ -21,6 +21,7 @@ import { Payload } from '../auth/dto/payload.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
 import { GarmentService } from './garment.service';
+import { CalendarService } from './calendar.service';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
@@ -34,6 +35,7 @@ export class WardrobeController {
   constructor(
     private readonly garmentService: GarmentService,
     private readonly shareService: WardrobeShareService,
+    private readonly calendarService: CalendarService,
   ) {}
 
   private userId(req: any): number | undefined {
@@ -226,21 +228,44 @@ export class WardrobeController {
     }
 
     const isOwnGarment = userId == null || garment.owner?.id === userId;
-    const garmentOutfits = isOwnGarment
-      ? garment.outfits
-          .getItems()
-          .sort((a, b) => a.id - b.id)
-          .map((o) => ({
-            id: o.id,
-            name: o.name ?? null,
-            notes: o.notes ?? null,
-            garments: o.garments.getItems().map((g) => ({
-              id: g.id,
-              name: g.name,
-              photo: g.photo ? { fileName: g.photo.fileName } : null,
-            })),
-          }))
+    const outfitItems = isOwnGarment
+      ? garment.outfits.getItems().sort((a, b) => a.id - b.id)
       : [];
+    const wornSummary = isOwnGarment
+      ? await this.calendarService.getWornSummaryByOutfitIds(
+          outfitItems.map((o) => o.id),
+          userId,
+        )
+      : new Map<number, { count: number; latestWornAt: Date }>();
+
+    const garmentOutfits = outfitItems.map((o) => {
+      const worn = wornSummary.get(o.id);
+      let wornText: string | null = null;
+      if (worn) {
+        const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+        if (worn.count === 1) {
+          wornText = `Worn on ${formattedDate}`;
+        } else {
+          const others = worn.count - 1;
+          wornText = `Worn on ${formattedDate} and ${others} other ${others === 1 ? 'time' : 'times'}`;
+        }
+      }
+      return {
+        id: o.id,
+        name: o.name?.trim() ? o.name : null,
+        notes: o.notes ?? null,
+        wornText,
+        garments: o.garments.getItems().map((g) => ({
+          id: g.id,
+          name: g.name,
+          photo: g.photo ? { fileName: g.photo.fileName } : null,
+        })),
+      };
+    });
 
     return {
       garment,
