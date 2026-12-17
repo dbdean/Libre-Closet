@@ -137,7 +137,7 @@ export class GarmentService {
       for (const g of garments) {
         (g as Garment & { sortLabel?: string }).sortLabel = g.brand?.trim() || 'No brand';
       }
-    } else if (dto.sort === 'acquired_desc' || dto.sort === 'acquired_asc') {
+    } else if (!dto.sort || dto.sort === 'acquired_desc' || dto.sort === 'acquired_asc') {
       for (const g of garments) {
         (g as Garment & { sortLabel?: string }).sortLabel = g.dateAquired
           ? `Acquired ${this.formatShortDate(g.dateAquired)}`
@@ -168,8 +168,8 @@ export class GarmentService {
 
   private resolveOrderBy(sort?: string): Record<string, 'ASC' | 'DESC'> {
     switch (sort) {
-      case 'oldest':
-        return { id: 'ASC' };
+      case 'acquired_asc':
+        return { dateAquired: 'ASC', id: 'DESC' };
       case 'name_asc':
         return { name: 'ASC', id: 'DESC' };
       case 'name_desc':
@@ -179,12 +179,8 @@ export class GarmentService {
       case 'category':
         return { category: 'ASC', name: 'ASC', id: 'DESC' };
       case 'acquired_desc':
-        return { dateAquired: 'DESC', id: 'DESC' };
-      case 'acquired_asc':
-        return { dateAquired: 'ASC', id: 'DESC' };
-      case 'newest':
       default:
-        return { id: 'DESC' };
+        return { dateAquired: 'DESC', id: 'DESC' };
     }
   }
 
