@@ -207,7 +207,7 @@ export const wireUpEditMaskBtn = async (
     try {
       const [origResp, nobgResp] = await Promise.all([
         fetch(`/file/${fileName}`),
-        fetch(`/file/nobg/${fileName}`),
+        fetch(`/file/nobg-full/${fileName}`),
       ]);
       const origBlob = await origResp.blob();
       const nobgBlob = await nobgResp.blob();
@@ -226,12 +226,10 @@ export const wireUpEditMaskBtn = async (
       formData.append('nobgPhoto', new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
       await fetch(nobgUploadUrl, { method: 'POST', body: formData });
 
-      // Display the edited result directly from the in-memory blob — avoids
-      // any browser cache serving the old nobg image after the POST.
+      // Display the server-cropped result (nobg is served with Cache-Control: no-store).
       const img = btn.closest('figure')?.querySelector('img');
       if (img) {
-        const objectUrl = URL.createObjectURL(editedBlob);
-        img.src = objectUrl;
+        img.src = `/file/nobg/${fileName}?t=${Date.now()}`;
       }
     } catch (err) {
       console.warn('[edit-mask] Failed:', err);
