@@ -40,6 +40,11 @@
       <div class="card-body p-3">
         <h2 class="card-title text-sm">{{this.name}}</h2>
         <p class="text-xs text-base-content/60 capitalize">{{this.category}}</p>
+        {{#if this.archived}}
+        <span class="badge badge-warning badge-xs mt-1">
+          {{#if this.archiveReasonLabel}}{{this.archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+        </span>
+        {{/if}}
       </div>
     </a>
     {{/each}}
@@ -71,24 +76,29 @@
     </button>
 
     {{#if search.category}}
-    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{search.category}} &times;
     </a>
     {{/if}}
     {{#if search.color}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{searchColorLabel}} &times;
     </a>
     {{/if}}
     {{#if search.size}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
       {{search.size}} &times;
     </a>
     {{/if}}
-    {{#if search.archived}}
+    {{#if search.archiveReason}}
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+      class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
+      {{#if activeArchiveReasonLabel}}{{activeArchiveReasonLabel}}{{else}}{{search.archiveReason}}{{/if}} &times;
+    </a>
+    {{else if search.archived}}
     <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{t 'lang.ARCHIVED'}} &times;
@@ -102,6 +112,7 @@
     <input type="hidden" name="color" id="active-color" value="{{search.color}}">
     <input type="hidden" name="size" id="active-size" value="{{search.size}}">
     <input type="hidden" name="archived" id="active-archived" value="{{search.archived}}">
+    <input type="hidden" name="archiveReason" id="active-archive-reason" value="{{search.archiveReason}}">
     {{#if viewOwner}}<input type="hidden" name="ownerId" value="{{viewOwner}}">{{/if}}
     <input
       type="text"
@@ -166,11 +177,20 @@
     {{!-- Archived --}}
     <div class="mb-5">
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.ARCHIVED'}}</h4>
-      <label class="cursor-pointer flex items-center gap-2">
+      <label class="cursor-pointer flex items-center gap-2 mb-3">
         <input type="checkbox" name="modal-archived" value="true" class="checkbox checkbox-sm"
           {{#if search.archived}}checked{{/if}}>
         <span class="text-sm">{{t 'lang.SHOW_ARCHIVED'}}</span>
       </label>
+      <div class="flex flex-wrap gap-2">
+        {{#each archiveReasons}}
+        <label class="cursor-pointer">
+          <input type="radio" name="modal-archive-reason" value="{{this.value}}" class="hidden peer"
+            {{#ifEquals this.value ../search.archiveReason}}checked{{/ifEquals}}>
+          <span class="badge badge-outline peer-checked:badge-warning select-none">{{this.label}}</span>
+        </label>
+        {{/each}}
+      </div>
     </div>
 
     <div class="modal-action">
@@ -189,10 +209,14 @@
           for el in <input[name='modal-archived']/>
             set el.checked to false
           end
+          for el in <input[name='modal-archive-reason']/>
+            set el.checked to false
+          end
           set #active-category.value to ''
           set #active-color.value to ''
           set #active-size.value to ''
           set #active-archived.value to ''
+          set #active-archive-reason.value to ''
           call #filter-modal.close()
           call #search-form.submit()">
         {{t 'lang.CLEAR_FILTERS'}}
@@ -212,10 +236,17 @@
           set archived to ''
           get the first <input[name='modal-archived']:checked/>
           if it then set archived to 'true' end
+          set archiveReason to ''
+          get the first <input[name='modal-archive-reason']:checked/>
+          if it then
+            set archiveReason to it.value
+            set archived to 'true'
+          end
           set #active-category.value to category
           set #active-color.value to color
           set #active-size.value to size
           set #active-archived.value to archived
+          set #active-archive-reason.value to archiveReason
           call #filter-modal.close()
           call #search-form.submit()">
         {{t 'lang.APPLY_FILTERS'}}

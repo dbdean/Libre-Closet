@@ -14,8 +14,9 @@ import { Outfit } from './outfit.entity';
 import { ShareableId } from './shareableId.entity';
 import { User } from './user.entity';
 import { GarmentColor } from '../../wardrobe/garment-color.enum';
+import { ArchiveReason } from '../../wardrobe/archive-reason.enum';
 
-export { GarmentColor };
+export { GarmentColor, ArchiveReason };
 
 @Entity()
 export class Garment extends ShareableId {
@@ -45,6 +46,9 @@ export class Garment extends ShareableId {
 
   @Property({ default: false })
   public archived = false;
+
+  @Enum({ items: () => ArchiveReason, nullable: true })
+  public archiveReason?: ArchiveReason;
   @Property({ nullable: true, columnType: 'text' })
   public washingDetails?: string;
 
