@@ -276,11 +276,14 @@
           href="/outfits/{{this.id}}"
           class="flex flex-col gap-1.5 p-2 rounded-box bg-base-200/50 hover:bg-base-200 transition-colors no-underline"
         >
+          {{#if this.name}}
           <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-sm truncate">
-              {{#if this.name}}{{this.name}}{{else}}{{t 'lang.UNTITLED_OUTFIT'}}{{/if}}
-            </span>
+            <span class="font-medium text-sm truncate">{{this.name}}</span>
           </div>
+          {{/if}}
+          {{#if this.wornText}}
+          <p class="text-xs text-base-content/60">{{this.wornText}}</p>
+          {{/if}}
           {{#if this.notes}}
           <p class="text-xs text-base-content/60 line-clamp-1">{{this.notes}}</p>
           {{/if}}

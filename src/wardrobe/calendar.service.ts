@@ -552,6 +552,44 @@ export class CalendarService {
     }
     return entry;
   }
+
+  /**
+   * Returns a map from outfit ID to its total worn count and most recent
+   * `wornAt` timestamp for the given outfit IDs.
+   */
+  async getWornSummaryByOutfitIds(
+    outfitIds: number[],
+    userId?: number,
+  ): Promise<Map<number, { count: number; latestWornAt: Date }>> {
+    const summary = new Map<number, { count: number; latestWornAt: Date }>();
+    if (!outfitIds.length) return summary;
+
+    const ownerFilter =
+      userId != null ? { owner: { id: userId } } : { owner: null };
+    const entries = await this.calendarRepository.find(
+      {
+        ...ownerFilter,
+        outfit: { id: { $in: outfitIds } },
+        wornAt: { $ne: null },
+      },
+      { orderBy: { wornAt: 'DESC' } },
+    );
+
+    for (const entry of entries) {
+      if (!entry.wornAt) continue;
+      const outfitId = entry.outfit.id;
+      const existing = summary.get(outfitId);
+      if (!existing) {
+        summary.set(outfitId, { count: 1, latestWornAt: entry.wornAt });
+      } else {
+        existing.count += 1;
+        if (entry.wornAt > existing.latestWornAt) {
+          existing.latestWornAt = entry.wornAt;
+        }
+      }
+    }
+    return summary;
+  }
 }
 
 // ---------------------------------------------------------------------------
