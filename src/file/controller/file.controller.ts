@@ -76,13 +76,28 @@ export class FileController {
   @Header('content-type', 'image/webp')
   async nobg(@Param('fileName') fileName: string, @Res() reply: FastifyReply) {
     const stream = await this.fileService.getNobgVariant(fileName);
+    return this.sendNobgStream(stream, `/file/${fileName}`, reply);
+  }
+
+  @Get('nobg-full/:fileName')
+  @Header('content-type', 'image/webp')
+  async nobgFull(
+    @Param('fileName') fileName: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const stream = await this.fileService.getNobgFullVariant(fileName);
+    return this.sendNobgStream(stream, `/file/nobg/${fileName}`, reply);
+  }
+
+  private sendNobgStream(
+    stream: NodeJS.ReadableStream | null,
+    fallbackUrl: string,
+    reply: FastifyReply,
+  ) {
     if (!stream) {
-      return reply
-        .header('Cache-Control', 'no-store')
-        .redirect(`/file/${fileName}`, 302);
+      return reply.header('Cache-Control', 'no-store').redirect(fallbackUrl, 302);
     }
     reply.header('Cache-Control', 'no-store');
-    // Log stream errors, but don't try to re-send if headers are already in flight
     stream.on('error', (err) => {
       this.logger.error(err);
       if (!reply.sent) {

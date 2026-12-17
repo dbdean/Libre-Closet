@@ -22,6 +22,13 @@ export abstract class FileService implements FileServiceInterface {
       : `${fileName.slice(0, extIndex)}-nobg${fileName.slice(extIndex)}`;
   }
 
+  public nobgFullFileName(fileName: string): string {
+    const extIndex = fileName.lastIndexOf('.');
+    return extIndex === -1
+      ? `${fileName}-nobg-full`
+      : `${fileName.slice(0, extIndex)}-nobg-full${fileName.slice(extIndex)}`;
+  }
+
   async getNobgVariant(fileName: string): Promise<Readable | null> {
     const nobgName = this.nobgFileName(fileName);
 
@@ -31,6 +38,15 @@ export abstract class FileService implements FileServiceInterface {
     }
 
     return null;
+  }
+
+  async getNobgFullVariant(fileName: string): Promise<Readable | null> {
+    const fullName = this.nobgFullFileName(fileName);
+    const existing = await this.get(fullName).catch(() => undefined);
+    if (existing) {
+      return existing;
+    }
+    return this.getNobgVariant(fileName);
   }
 
   abstract storeImageFromFileUpload(
@@ -48,16 +64,53 @@ export abstract class FileService implements FileServiceInterface {
     stream: Readable,
     originalFileName: string,
   ): Promise<void> {
-    const nobgName = this.nobgFileName(originalFileName);
-    const transformer = sharp()
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const inputBuffer = Buffer.concat(chunks);
+
+    const fullBuffer = await sharp(inputBuffer)
+      .resize(1080, 1080, { fit: sharp.fit.inside })
       .webp({ quality: 100 })
-      .resize(1080, 1080, { fit: sharp.fit.inside });
-    const passThrough = new Stream.PassThrough();
-    const storePromise = this.store(nobgName, passThrough);
-    stream.on('error', (err) => passThrough.destroy(err));
-    transformer.on('error', (err) => passThrough.destroy(err));
-    stream.pipe(transformer).pipe(passThrough);
-    await storePromise;
+      .toBuffer();
+
+    const croppedBuffer = await this.cropToForegroundSquare(fullBuffer);
+
+    const nobgName = this.nobgFileName(originalFileName);
+    const nobgFullName = this.nobgFullFileName(originalFileName);
+
+    await Promise.all([
+      this.store(nobgFullName, Readable.from(fullBuffer)),
+      this.store(nobgName, Readable.from(croppedBuffer)),
+    ]);
+  }
+
+  private async cropToForegroundSquare(buffer: Buffer): Promise<Buffer> {
+    try {
+      const { data, info } = await sharp(buffer)
+        .ensureAlpha()
+        .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 10 })
+        .toBuffer({ resolveWithObject: true });
+
+      if (!info.width || !info.height) {
+        return buffer;
+      }
+
+      const maxDim = Math.max(info.width, info.height);
+      const pad = Math.round(maxDim * 0.05);
+      const targetSize = Math.min(1080, maxDim + pad * 2);
+
+      return await sharp(data)
+        .resize(targetSize, targetSize, {
+          fit: sharp.fit.contain,
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+        })
+        .webp({ quality: 100 })
+        .toBuffer();
+    } catch {
+      return buffer;
+    }
   }
 
   abstract deleteById(fileId: any, userId: any): Promise<any>;
