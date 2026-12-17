@@ -97,6 +97,33 @@ export class WardrobeController {
           this.garmentService.resolveArchiveReasonLabel(g.archiveReason, i18n);
       }
     }
+    const activeParsedTags = this.garmentService.parseTagStrings(query.tag);
+    const activeTags = activeParsedTags.map((t, idx) => {
+      const raw = t.namespace ? `${t.namespace}:${t.value}` : t.value;
+      const params = new URLSearchParams();
+      if (query.keyword) params.set('keyword', query.keyword);
+      if (query.category) params.set('category', query.category);
+      if (query.color) params.set('color', query.color);
+      if (query.size) params.set('size', query.size);
+      if (query.archived) params.set('archived', query.archived);
+      if (query.archiveReason) params.set('archiveReason', query.archiveReason);
+      if (query.sort) params.set('sort', query.sort);
+      if (viewOwner) params.set('ownerId', String(viewOwner));
+      activeParsedTags.forEach((other, otherIdx) => {
+        if (otherIdx !== idx) {
+          params.append(
+            'tag',
+            other.namespace ? `${other.namespace}:${other.value}` : other.value,
+          );
+        }
+      });
+      return {
+        raw,
+        namespace: t.namespace ?? null,
+        value: t.value,
+        removeUrl: `/wardrobe?${params.toString()}`,
+      };
+    });
     return {
       garments,
       availableCategories,
@@ -104,6 +131,9 @@ export class WardrobeController {
       availableSizes: filters.sizes,
       archiveReasons,
       activeArchiveReasonLabel,
+      tagGroups: filters.tagGroups,
+      activeTags,
+      activeTagKeys: activeTags.map((t) => t.raw),
       search: query,
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
@@ -138,6 +168,8 @@ export class WardrobeController {
     return {
       categories,
       colors: Object.values(GarmentColor),
+      tagGroups: filters.tagGroups,
+      garmentTags: [],
       garment: null,
       viewOwner,
     };
@@ -156,6 +188,7 @@ export class WardrobeController {
       washingDetails?: string;
       dateAquired?: string;
       archiveReason?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -188,6 +221,7 @@ export class WardrobeController {
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
         archiveReason: body.archiveReason,
+        tags: body.tags,
       },
       viewOwner ?? userId,
     );
@@ -228,8 +262,21 @@ export class WardrobeController {
       canClone = false;
     }
 
+    const garmentTags = garment.tags.getItems().map((t) => {
+      const raw = t.namespace ? `${t.namespace}:${t.value}` : t.value;
+      const params = new URLSearchParams({ tag: raw });
+      if (viewOwner) params.set('ownerId', String(viewOwner));
+      return {
+        namespace: t.namespace ?? null,
+        value: t.value,
+        raw,
+        filterUrl: `/wardrobe?${params.toString()}`,
+      };
+    });
+
     return {
       garment,
+      garmentTags,
       categoryLabel: this.garmentService.resolveCategoryLabel(
         garment.category,
         i18n,
@@ -286,8 +333,16 @@ export class WardrobeController {
       (c) => !colorEnumValues.includes(c),
     );
 
+    const garmentTags = garment.tags.getItems().map((t) => ({
+      namespace: t.namespace ?? null,
+      value: t.value,
+      raw: t.namespace ? `${t.namespace}:${t.value}` : t.value,
+    }));
+
     return {
       garment,
+      garmentTags,
+      tagGroups: filters.tagGroups,
       categories,
       colors: colorEnumValues,
       customColors,
@@ -318,8 +373,16 @@ export class WardrobeController {
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
     }));
+    const garmentTags = garment.tags.getItems().map((t) => ({
+      namespace: t.namespace ?? null,
+      value: t.value,
+      raw: t.namespace ? `${t.namespace}:${t.value}` : t.value,
+    }));
+
     return {
       garment,
+      garmentTags,
+      tagGroups: filters.tagGroups,
       isClone: true,
       cloneName: garment.name ? `${garment.name} (cloned)` : undefined,
       categories,
@@ -339,6 +402,7 @@ export class WardrobeController {
       color?: GarmentColor;
       size?: string;
       notes?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -357,6 +421,7 @@ export class WardrobeController {
         color: Array.isArray(body.color) ? body.color.join(',') : body.color,
         size: body.size,
         notes: body.notes,
+        tags: body.tags ?? [],
       },
       userId,
     );
@@ -377,6 +442,7 @@ export class WardrobeController {
       washingDetails?: string;
       dateAquired?: string;
       archiveReason?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -402,6 +468,7 @@ export class WardrobeController {
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
         archiveReason: body.archiveReason,
+        tags: body.tags ?? [],
       },
       viewOwner ?? userId,
       userId,

@@ -108,6 +108,12 @@
       {{t 'lang.ARCHIVED'}} &times;
     </a>
     {{/if}}
+    {{#each activeTags}}
+    <a href="{{this.removeUrl}}"
+      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
+    </a>
+    {{/each}}
 
     <label class="btn btn-ghost btn-xs gap-1 px-2 ml-auto font-normal shrink-0">
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
@@ -136,6 +142,9 @@
     <input type="hidden" name="size" id="active-size" value="{{search.size}}">
     <input type="hidden" name="archived" id="active-archived" value="{{search.archived}}">
     <input type="hidden" name="archiveReason" id="active-archive-reason" value="{{search.archiveReason}}">
+    {{#each activeTags}}
+    <input type="hidden" name="tag" value="{{this.raw}}" class="active-tag-input">
+    {{/each}}
     {{#if viewOwner}}<input type="hidden" name="ownerId" value="{{viewOwner}}">{{/if}}
     <input
       type="text"
@@ -197,6 +206,25 @@
     </div>
     {{/if}}
 
+    {{!-- Tags (grouped by namespace) --}}
+    {{#each tagGroups}}
+    <div class="mb-5">
+      <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">
+        {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
+      </h4>
+      <div class="flex flex-wrap gap-2">
+        {{#each this.values}}
+        <label class="cursor-pointer">
+          <input type="checkbox" name="modal-tag"
+            value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
+            class="hidden peer">
+          <span class="badge badge-outline peer-checked:badge-neutral select-none">{{this}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+
     {{!-- Archived --}}
     <div class="mb-5">
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.ARCHIVED'}}</h4>
@@ -235,11 +263,15 @@
           for el in <input[name='modal-archive-reason']/>
             set el.checked to false
           end
+          for el in <input[name='modal-tag']/>
+            set el.checked to false
+          end
           set #active-category.value to ''
           set #active-color.value to ''
           set #active-size.value to ''
           set #active-archived.value to ''
           set #active-archive-reason.value to ''
+          call window.__syncTagFilters(false)
           call #filter-modal.close()
           call #search-form.submit()">
         {{t 'lang.CLEAR_FILTERS'}}
@@ -270,6 +302,7 @@
           set #active-size.value to size
           set #active-archived.value to archived
           set #active-archive-reason.value to archiveReason
+          call window.__syncTagFilters(true)
           call #filter-modal.close()
           call #search-form.submit()">
         {{t 'lang.APPLY_FILTERS'}}
@@ -287,31 +320,51 @@
   (function () {
     const STORAGE_KEY = 'wardrobeSort';
     const sortSelect = document.getElementById('wardrobe-sort');
-    if (!sortSelect) return;
+    if (sortSelect) {
+      const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
+      const params = new URLSearchParams(window.location.search);
+      const urlSort = params.get('sort');
 
-    const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
-    const params = new URLSearchParams(window.location.search);
-    const urlSort = params.get('sort');
-
-    try {
-      if (urlSort && validValues.has(urlSort)) {
-        localStorage.setItem(STORAGE_KEY, urlSort);
-      } else if (!params.has('sort')) {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved && validValues.has(saved) && saved !== sortSelect.value) {
-          sortSelect.value = saved;
-          params.set('sort', saved);
-          window.location.replace(window.location.pathname + '?' + params.toString());
-          return;
-        }
-      }
-    } catch (_) {}
-
-    sortSelect.addEventListener('change', () => {
       try {
-        localStorage.setItem(STORAGE_KEY, sortSelect.value);
+        if (urlSort && validValues.has(urlSort)) {
+          localStorage.setItem(STORAGE_KEY, urlSort);
+        } else if (!params.has('sort')) {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved && validValues.has(saved) && saved !== sortSelect.value) {
+            sortSelect.value = saved;
+            params.set('sort', saved);
+            window.location.replace(window.location.pathname + '?' + params.toString());
+            return;
+          }
+        }
       } catch (_) {}
-      sortSelect.form?.submit();
+
+      sortSelect.addEventListener('change', () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, sortSelect.value);
+        } catch (_) {}
+        sortSelect.form?.submit();
+      });
+    }
+
+    const activeKeys = new Set({{{json activeTagKeys}}} || []);
+    document.querySelectorAll("input[name='modal-tag']").forEach((cb) => {
+      if (activeKeys.has(cb.value)) cb.checked = true;
     });
+
+    window.__syncTagFilters = function (apply) {
+      const form = document.getElementById('search-form');
+      if (!form) return;
+      form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
+      if (!apply) return;
+      document.querySelectorAll("input[name='modal-tag']:checked").forEach((cb) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'tag';
+        input.value = cb.value;
+        input.className = 'active-tag-input';
+        form.appendChild(input);
+      });
+    };
   })();
 </script>

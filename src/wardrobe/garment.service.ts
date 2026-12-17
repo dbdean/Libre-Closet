@@ -11,6 +11,7 @@ import { I18nContext } from 'nestjs-i18n';
 import { Garment } from '../dal/entity/garment.entity';
 import { File } from '../dal/entity/file.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
+import { Tag } from '../dal/entity/tag.entity';
 import { User } from '../dal/entity/user.entity';
 import { FileService } from '../file/file-service.abstract';
 import { MultipartFile } from '@fastify/multipart';
@@ -20,6 +21,16 @@ import { SearchGarmentDto } from './dto/search-garment.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { ArchiveReason } from './archive-reason.enum';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
+
+export interface ParsedTag {
+  namespace?: string;
+  value: string;
+}
+
+export interface TagGroup {
+  namespace: string | null;
+  values: string[];
+}
 
 const CANONICAL_SIZES = [
   'XX-Small',
@@ -43,6 +54,8 @@ export class GarmentService {
     private readonly garmentRepository: EntityRepository<Garment>,
     @InjectRepository(OutfitCalendar)
     private readonly calendarRepository: EntityRepository<OutfitCalendar>,
+    @InjectRepository(Tag)
+    private readonly tagRepository: EntityRepository<Tag>,
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
     private readonly fileService: FileService,
@@ -57,6 +70,86 @@ export class GarmentService {
     return value;
   }
 
+  parseTagStrings(raw?: string | string[]): ParsedTag[] {
+    if (!raw) return [];
+    let items: string[];
+    if (Array.isArray(raw)) {
+      items = raw;
+    } else {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          items = Array.isArray(parsed) ? parsed.map(String) : [raw];
+        } catch {
+          items = [raw];
+        }
+      } else {
+        items = [raw];
+      }
+    }
+
+    const seen = new Set<string>();
+    const result: ParsedTag[] = [];
+    for (const item of items) {
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+      const colonIdx = trimmed.indexOf(':');
+      let namespace: string | undefined;
+      let value: string;
+      if (colonIdx !== -1) {
+        const ns = trimmed.slice(0, colonIdx).trim();
+        value = trimmed.slice(colonIdx + 1).trim();
+        namespace = ns.length > 0 ? ns : undefined;
+      } else {
+        value = trimmed;
+      }
+      if (!value) continue;
+      const dedupeKey = `${(namespace ?? '').toLowerCase()}::${value.toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      result.push({ namespace, value });
+    }
+    return result;
+  }
+
+  private async resolveOrCreateTags(
+    raw: string | string[] | undefined,
+    ownerId?: number,
+  ): Promise<Tag[]> {
+    const parsed = this.parseTagStrings(raw);
+    if (parsed.length === 0) return [];
+
+    const existing = await this.tagRepository.find(
+      ownerId != null ? { owner: { id: ownerId } } : { owner: null },
+    );
+    const byKey = new Map<string, Tag>();
+    for (const t of existing) {
+      const key = `${(t.namespace ?? '').toLowerCase()}::${t.value.toLowerCase()}`;
+      byKey.set(key, t);
+    }
+
+    let ownerRef: User | undefined;
+    const resolved: Tag[] = [];
+    for (const p of parsed) {
+      const key = `${(p.namespace ?? '').toLowerCase()}::${p.value.toLowerCase()}`;
+      let tag = byKey.get(key);
+      if (!tag) {
+        if (ownerId != null && !ownerRef) {
+          ownerRef = await this.userRepository.findOneOrFail(ownerId);
+        }
+        tag = this.tagRepository.create({
+          namespace: p.namespace,
+          value: p.value,
+          owner: ownerRef as any,
+        });
+        byKey.set(key, tag);
+      }
+      resolved.push(tag);
+    }
+    return resolved;
+  }
+
   async findAll(
     userId?: number,
     dto: SearchGarmentDto = {},
@@ -64,6 +157,32 @@ export class GarmentService {
   ): Promise<Garment[]> {
     const normalizedSize = this.normalizeSize(dto.size);
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
+    const parsedTags = this.parseTagStrings(dto.tag);
+    const tagAndConditions: FilterQuery<Garment>[] = [];
+    if (parsedTags.length > 0) {
+      const byNs = new Map<string, ParsedTag[]>();
+      for (const t of parsedTags) {
+        const key = (t.namespace ?? '').toLowerCase();
+        const list = byNs.get(key) ?? [];
+        list.push(t);
+        byNs.set(key, list);
+      }
+      for (const group of byNs.values()) {
+        if (group.length === 1) {
+          const t = group[0];
+          tagAndConditions.push({
+            tags: { namespace: t.namespace ?? null, value: t.value },
+          });
+        } else {
+          tagAndConditions.push({
+            $or: group.map((t) => ({
+              tags: { namespace: t.namespace ?? null, value: t.value },
+            })),
+          });
+        }
+      }
+    }
+
     const searchConditions: FilterQuery<Garment> = {
       ...(dto.category ? { category: dto.category } : {}),
       ...(dto.color ? { color: dto.color } : {}),
@@ -73,12 +192,14 @@ export class GarmentService {
         : dto.archived !== 'true'
           ? { archived: false }
           : {}),
+      ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
       ...(dto.keyword
         ? {
             $or: [
               { name: { $like: `%${dto.keyword}%` } },
               { notes: { $like: `%${dto.keyword}%` } },
               { brand: { $like: `%${dto.keyword}%` } },
+              { tags: { value: { $like: `%${dto.keyword}%` } } },
             ],
           }
         : {}),
@@ -92,7 +213,7 @@ export class GarmentService {
     const orderBy = this.resolveOrderBy(dto.sort);
     const garments = await this.garmentRepository.find(
       { ...ownerCondition, ...searchConditions },
-      { populate: ['photo'], orderBy },
+      { populate: ['photo', 'tags'], orderBy },
     );
 
     if (
@@ -203,7 +324,7 @@ export class GarmentService {
     viewOwner?: number,
   ): Promise<Garment> {
     const garment = await this.garmentRepository.findOne(id, {
-      populate: ['photo', 'outfits'],
+      populate: ['photo', 'outfits', 'tags'],
     });
     if (!garment) throw new NotFoundException('Garment not found');
     if (userId != null) {
@@ -258,6 +379,11 @@ export class GarmentService {
       garment.owner = user as any;
     }
 
+    if (dto.tags !== undefined) {
+      const tags = await this.resolveOrCreateTags(dto.tags, userId);
+      garment.tags.set(tags);
+    }
+
     await this.garmentRepository.getEntityManager().persistAndFlush(garment);
     return garment;
   }
@@ -271,11 +397,12 @@ export class GarmentService {
       color?: string;
       size?: string;
       notes?: string;
+      tags?: string | string[];
     },
     userId?: number,
   ): Promise<Garment> {
     const source = await this.garmentRepository.findOne(sourceId, {
-      populate: ['photo'],
+      populate: ['photo', 'tags'],
     });
     if (!source) throw new NotFoundException('Garment not found');
 
@@ -312,6 +439,17 @@ export class GarmentService {
       garment.owner = user as any;
     }
 
+    const tagSource =
+      dto.tags !== undefined
+        ? dto.tags
+        : source.tags
+            .getItems()
+            .map((t) => (t.namespace ? `${t.namespace}:${t.value}` : t.value));
+    if (tagSource.length > 0) {
+      const tags = await this.resolveOrCreateTags(tagSource, userId);
+      garment.tags.set(tags);
+    }
+
     await this.garmentRepository.getEntityManager().persistAndFlush(garment);
     return garment;
   }
@@ -320,9 +458,12 @@ export class GarmentService {
     brands: string[];
     sizes: string[];
     categories: string[];
+    tagGroups: TagGroup[];
   }> {
     const where = userId != null ? { owner: { id: userId } } : { owner: null };
-    const garments = await this.garmentRepository.find(where);
+    const garments = await this.garmentRepository.find(where, {
+      populate: ['tags'],
+    });
 
     const brands = [
       ...new Set(garments.map((g) => g.brand).filter(Boolean) as string[]),
@@ -343,7 +484,31 @@ export class GarmentService {
       ...new Set(garments.map((g) => g.category).filter(Boolean)),
     ].sort();
 
-    return { brands, sizes, categories };
+    const tagMap = new Map<string | null, Set<string>>();
+    for (const g of garments) {
+      for (const tag of g.tags.getItems()) {
+        const ns = tag.namespace ?? null;
+        let set = tagMap.get(ns);
+        if (!set) {
+          set = new Set<string>();
+          tagMap.set(ns, set);
+        }
+        set.add(tag.value);
+      }
+    }
+    const tagGroups: TagGroup[] = [...tagMap.entries()]
+      .sort(([a], [b]) => {
+        if (a === null && b === null) return 0;
+        if (a === null) return 1;
+        if (b === null) return -1;
+        return a.localeCompare(b);
+      })
+      .map(([namespace, values]) => ({
+        namespace,
+        values: [...values].sort((a, b) => a.localeCompare(b)),
+      }));
+
+    return { brands, sizes, categories, tagGroups };
   }
 
   async update(
@@ -412,6 +577,10 @@ export class GarmentService {
         : undefined;
     if ('archiveReason' in dto && garment.archived) {
       garment.archiveReason = this.parseArchiveReason(dto.archiveReason);
+    }
+    if ('tags' in dto && dto.tags !== undefined) {
+      const tags = await this.resolveOrCreateTags(dto.tags, userId);
+      garment.tags.set(tags);
     }
 
     await this.garmentRepository.getEntityManager().flush();

@@ -1,0 +1,166 @@
+<div class="form-control w-full min-w-0">
+  <label class="label">
+    <span class="label-text">{{t 'lang.TAGS'}}</span>
+  </label>
+
+  <div id="tag-pills" class="flex flex-wrap gap-1.5 mb-2 {{#unless garmentTags.length}}hidden{{/unless}}">
+    {{#each garmentTags}}
+    <span class="badge badge-neutral gap-1 py-3 px-2.5 text-xs" data-tag-key="{{this.raw}}">
+      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}
+      <span>{{this.value}}</span>
+      <button type="button" class="ml-0.5 opacity-70 hover:opacity-100 cursor-pointer" aria-label="Remove tag" onclick="this.parentElement.remove(); window.__syncTagPillsVisibility?.();">&times;</button>
+      <input type="hidden" name="tags" value="{{this.raw}}" />
+    </span>
+    {{/each}}
+  </div>
+
+  <div class="flex gap-2 items-center">
+    <input
+      type="text"
+      id="tag-ns-input"
+      list="tag-namespace-suggestions"
+      class="input input-bordered input-sm w-2/5"
+      placeholder="{{t 'lang.TAG_GROUP_PLACEHOLDER'}}"
+      autocomplete="off"
+    />
+    <input
+      type="text"
+      id="tag-val-input"
+      list="tag-value-suggestions"
+      class="input input-bordered input-sm flex-1"
+      placeholder="{{t 'lang.TAG_VALUE_PLACEHOLDER'}}"
+      autocomplete="off"
+    />
+    <button type="button" id="tag-add-btn" class="btn btn-outline btn-sm">
+      {{t 'lang.ADD_TAG'}}
+    </button>
+  </div>
+
+  <datalist id="tag-namespace-suggestions">
+    {{#each tagGroups}}
+    {{#if this.namespace}}
+    <option value="{{this.namespace}}"></option>
+    {{/if}}
+    {{/each}}
+  </datalist>
+
+  <datalist id="tag-value-suggestions"></datalist>
+</div>
+
+<script>
+  (function () {
+    const tagGroups = {{{json tagGroups}}} || [];
+    const pillsEl = document.getElementById('tag-pills');
+    const nsInput = document.getElementById('tag-ns-input');
+    const valInput = document.getElementById('tag-val-input');
+    const addBtn = document.getElementById('tag-add-btn');
+    const valDatalist = document.getElementById('tag-value-suggestions');
+
+    window.__syncTagPillsVisibility = function () {
+      if (!pillsEl) return;
+      pillsEl.classList.toggle('hidden', pillsEl.children.length === 0);
+    };
+
+    function updateValueSuggestions() {
+      if (!valDatalist) return;
+      const ns = (nsInput?.value || '').trim().toLowerCase();
+      const values = new Set();
+      for (const group of tagGroups) {
+        const gNs = (group.namespace || '').toLowerCase();
+        if (!ns && group.namespace === null) {
+          group.values.forEach((v) => values.add(v));
+        } else if (ns && gNs === ns) {
+          group.values.forEach((v) => values.add(v));
+        }
+      }
+      valDatalist.innerHTML = '';
+      for (const v of values) {
+        const opt = document.createElement('option');
+        opt.value = v;
+        valDatalist.appendChild(opt);
+      }
+    }
+
+    function addTag() {
+      let ns = (nsInput?.value || '').trim();
+      let val = (valInput?.value || '').trim();
+      if (!val) return;
+
+      // Support typing "group:value" directly in the value input when group is blank
+      if (!ns && val.includes(':')) {
+        const idx = val.indexOf(':');
+        const maybeNs = val.slice(0, idx).trim();
+        const maybeVal = val.slice(idx + 1).trim();
+        if (maybeVal) {
+          ns = maybeNs;
+          val = maybeVal;
+        }
+      }
+
+      const raw = ns ? `${ns}:${val}` : val;
+      const normKey = `${ns.toLowerCase()}::${val.toLowerCase()}`;
+      const existing = [...(pillsEl?.children || [])].some((el) => {
+        const k = el.getAttribute('data-tag-key') || '';
+        const idx = k.indexOf(':');
+        const eNs = idx !== -1 ? k.slice(0, idx).trim().toLowerCase() : '';
+        const eVal = idx !== -1 ? k.slice(idx + 1).trim().toLowerCase() : k.trim().toLowerCase();
+        return `${eNs}::${eVal}` === normKey;
+      });
+
+      if (!existing && pillsEl) {
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-neutral gap-1 py-3 px-2.5 text-xs';
+        badge.setAttribute('data-tag-key', raw);
+
+        if (ns) {
+          const nsSpan = document.createElement('span');
+          nsSpan.className = 'opacity-70';
+          nsSpan.textContent = `${ns}:`;
+          badge.appendChild(nsSpan);
+        }
+
+        const valSpan = document.createElement('span');
+        valSpan.textContent = val;
+        badge.appendChild(valSpan);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'ml-0.5 opacity-70 hover:opacity-100 cursor-pointer';
+        removeBtn.setAttribute('aria-label', 'Remove tag');
+        removeBtn.innerHTML = '&times;';
+        removeBtn.addEventListener('click', () => {
+          badge.remove();
+          window.__syncTagPillsVisibility?.();
+        });
+        badge.appendChild(removeBtn);
+
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'tags';
+        hidden.value = raw;
+        badge.appendChild(hidden);
+
+        pillsEl.appendChild(badge);
+        window.__syncTagPillsVisibility?.();
+      }
+
+      if (valInput) {
+        valInput.value = '';
+        valInput.focus();
+      }
+    }
+
+    nsInput?.addEventListener('input', updateValueSuggestions);
+    addBtn?.addEventListener('click', addTag);
+    [nsInput, valInput].forEach((el) => {
+      el?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addTag();
+        }
+      });
+    });
+
+    updateValueSuggestions();
+  })();
+</script>
