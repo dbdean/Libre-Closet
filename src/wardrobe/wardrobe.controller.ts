@@ -277,9 +277,7 @@ export class WardrobeController {
     });
 
     const isOwnGarment = userId == null || garment.owner?.id === userId;
-    const outfitItems = isOwnGarment
-      ? garment.outfits.getItems().sort((a, b) => a.id - b.id)
-      : [];
+    const outfitItems = isOwnGarment ? garment.outfits.getItems() : [];
     const wornSummary = isOwnGarment
       ? await this.calendarService.getWornSummaryByOutfitIds(
           outfitItems.map((o) => o.id),
@@ -287,9 +285,16 @@ export class WardrobeController {
         )
       : new Map<number, { count: number; latestWornAt: Date }>();
 
+    outfitItems.sort((a, b) => {
+      const wornA = wornSummary.get(a.id)?.latestWornAt.getTime() ?? -1;
+      const wornB = wornSummary.get(b.id)?.latestWornAt.getTime() ?? -1;
+      if (wornB !== wornA) return wornB - wornA;
+      return a.id - b.id;
+    });
+
     const garmentOutfits = outfitItems.map((o) => {
       const worn = wornSummary.get(o.id);
-      let wornText: string | null = null;
+      let wornText = 'Never worn';
       if (worn) {
         const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
           day: 'numeric',
@@ -384,9 +389,7 @@ export class WardrobeController {
     }));
 
     const isOwnGarment = userId == null || garment.owner?.id === userId;
-    const outfitItems = isOwnGarment
-      ? garment.outfits.getItems().sort((a, b) => a.id - b.id)
-      : [];
+    const outfitItems = isOwnGarment ? garment.outfits.getItems() : [];
     const wornSummary = isOwnGarment
       ? await this.calendarService.getWornSummaryByOutfitIds(
           outfitItems.map((o) => o.id),
@@ -394,9 +397,16 @@ export class WardrobeController {
         )
       : new Map<number, { count: number; latestWornAt: Date }>();
 
+    outfitItems.sort((a, b) => {
+      const wornA = wornSummary.get(a.id)?.latestWornAt.getTime() ?? -1;
+      const wornB = wornSummary.get(b.id)?.latestWornAt.getTime() ?? -1;
+      if (wornB !== wornA) return wornB - wornA;
+      return a.id - b.id;
+    });
+
     const garmentOutfits = outfitItems.map((o) => {
       const worn = wornSummary.get(o.id);
-      let wornText: string | null = null;
+      let wornText = 'Never worn';
       if (worn) {
         const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
           day: 'numeric',
@@ -466,9 +476,7 @@ export class WardrobeController {
     }));
 
     const isOwnGarment = userId == null || garment.owner?.id === userId;
-    const outfitItems = isOwnGarment
-      ? garment.outfits.getItems().sort((a, b) => a.id - b.id)
-      : [];
+    const outfitItems = isOwnGarment ? garment.outfits.getItems() : [];
     const wornSummary = isOwnGarment
       ? await this.calendarService.getWornSummaryByOutfitIds(
           outfitItems.map((o) => o.id),
@@ -476,9 +484,16 @@ export class WardrobeController {
         )
       : new Map<number, { count: number; latestWornAt: Date }>();
 
+    outfitItems.sort((a, b) => {
+      const wornA = wornSummary.get(a.id)?.latestWornAt.getTime() ?? -1;
+      const wornB = wornSummary.get(b.id)?.latestWornAt.getTime() ?? -1;
+      if (wornB !== wornA) return wornB - wornA;
+      return a.id - b.id;
+    });
+
     const garmentOutfits = outfitItems.map((o) => {
       const worn = wornSummary.get(o.id);
-      let wornText: string | null = null;
+      let wornText = 'Never worn';
       if (worn) {
         const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
           day: 'numeric',
