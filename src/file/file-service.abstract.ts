@@ -71,7 +71,10 @@ export abstract class FileService implements FileServiceInterface {
     const inputBuffer = Buffer.concat(chunks);
 
     const fullBuffer = await sharp(inputBuffer)
-      .resize(1080, 1080, { fit: sharp.fit.inside })
+      .resize(1080, 1080, {
+        fit: sharp.fit.inside,
+        withoutEnlargement: true,
+      })
       .webp({ quality: 100 })
       .toBuffer();
 
