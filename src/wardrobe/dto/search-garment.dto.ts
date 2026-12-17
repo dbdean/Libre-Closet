@@ -19,5 +19,6 @@ export interface SearchGarmentDto {
   brand?: string;
   size?: string;
   archived?: string;
+  archiveReason?: string;
   sort?: GarmentSort;
 }

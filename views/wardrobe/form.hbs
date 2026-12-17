@@ -113,6 +113,20 @@
       />
     </div>
 
+    {{#if garment.archived}}
+    <div class="form-control">
+      <label class="label"><span class="label-text">{{t 'lang.ARCHIVE_REASON'}}</span></label>
+      <select name="archiveReason" class="select select-bordered">
+        <option value="">{{t 'lang.ARCHIVED'}}</option>
+        {{#each archiveReasons}}
+        <option value="{{this.value}}" {{#ifEquals this.value ../garment.archiveReason}}selected{{/ifEquals}}>
+          {{this.label}}
+        </option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
     <div class="form-control">
       <label class="label"><span class="label-text">{{t 'lang.NOTES'}}</span></label>
       <textarea
