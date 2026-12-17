@@ -199,6 +199,10 @@ export class OutfitService {
     await this.fileService
       .delete(nobgFileName)
       .catch((err) => this.logger.warn(err));
+    const nobgFullFileName = this.fileService.nobgFullFileName(oldFileName);
+    await this.fileService
+      .delete(nobgFullFileName)
+      .catch((err) => this.logger.warn(err));
   }
 
   async remove(id: number, userId?: number): Promise<void> {
