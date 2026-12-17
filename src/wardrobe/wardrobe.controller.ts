@@ -228,53 +228,17 @@ export class WardrobeController {
     }
 
     const isOwnGarment = userId == null || garment.owner?.id === userId;
-    const outfitItems = isOwnGarment ? garment.outfits.getItems() : [];
-    const wornSummary = isOwnGarment
-      ? await this.calendarService.getWornSummaryByOutfitIds(
-          outfitItems.map((o) => o.id),
-          userId,
-        )
-      : new Map<number, { count: number; latestWornAt: Date }>();
-
-    outfitItems.sort((a, b) => {
-      const wornA = wornSummary.get(a.id)?.latestWornAt.getTime() ?? -1;
-      const wornB = wornSummary.get(b.id)?.latestWornAt.getTime() ?? -1;
-      if (wornB !== wornA) return wornB - wornA;
-      return a.id - b.id;
-    });
-
-    const garmentOutfits = outfitItems.map((o) => {
-      const worn = wornSummary.get(o.id);
-      let wornText = 'Never worn';
-      if (worn) {
-        const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
-        if (worn.count === 1) {
-          wornText = `Worn on ${formattedDate}`;
-        } else {
-          const others = worn.count - 1;
-          wornText = `Worn on ${formattedDate} and ${others} other ${others === 1 ? 'time' : 'times'}`;
-        }
-      }
-      return {
-        id: o.id,
-        name: o.name?.trim() ? o.name : null,
-        notes: o.notes ?? null,
-        wornText,
-        garments: o.garments.getItems().map((g) => ({
-          id: g.id,
-          name: g.name,
-          photo: g.photo ? { fileName: g.photo.fileName } : null,
-        })),
-      };
-    });
+    const garmentOutfits = await this.buildGarmentOutfits(
+      garment,
+      isOwnGarment,
+      userId,
+    );
+    const garmentSelfies = garmentOutfits.filter((o) => o.selfie != null);
 
     return {
       garment,
       garmentOutfits,
+      garmentSelfies,
       isOwnGarment,
       categoryLabel: this.garmentService.resolveCategoryLabel(
         garment.category,
@@ -497,6 +461,57 @@ export class WardrobeController {
     const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
     reply.header('HX-Redirect', `/wardrobe${redirectSuffix}`);
     return reply.send();
+  }
+
+  private async buildGarmentOutfits(
+    garment: { outfits: { getItems: () => any[] } },
+    isOwnGarment: boolean,
+    userId?: number,
+  ) {
+    const outfitItems = isOwnGarment ? [...garment.outfits.getItems()] : [];
+    const wornSummary = isOwnGarment
+      ? await this.calendarService.getWornSummaryByOutfitIds(
+          outfitItems.map((o) => o.id),
+          userId,
+        )
+      : new Map<number, { count: number; latestWornAt: Date }>();
+
+    outfitItems.sort((a, b) => {
+      const wornA = wornSummary.get(a.id)?.latestWornAt.getTime() ?? -1;
+      const wornB = wornSummary.get(b.id)?.latestWornAt.getTime() ?? -1;
+      if (wornB !== wornA) return wornB - wornA;
+      return a.id - b.id;
+    });
+
+    return outfitItems.map((o) => {
+      const worn = wornSummary.get(o.id);
+      let wornText = 'Never worn';
+      if (worn) {
+        const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+        if (worn.count === 1) {
+          wornText = `Worn on ${formattedDate}`;
+        } else {
+          const others = worn.count - 1;
+          wornText = `Worn on ${formattedDate} and ${others} other ${others === 1 ? 'time' : 'times'}`;
+        }
+      }
+      return {
+        id: o.id,
+        name: o.name?.trim() ? o.name : null,
+        notes: o.notes ?? null,
+        wornText,
+        selfie: o.selfie ? { fileName: o.selfie.fileName } : null,
+        garments: o.garments.getItems().map((g: any) => ({
+          id: g.id,
+          name: g.name,
+          photo: g.photo ? { fileName: g.photo.fileName } : null,
+        })),
+      };
+    });
   }
 
   @Post(':id/nobg')

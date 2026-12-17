@@ -121,6 +121,7 @@ export class GarmentService {
       populate: [
         'photo',
         'outfits',
+        'outfits.selfie',
         'outfits.garments',
         'outfits.garments.photo',
       ],
