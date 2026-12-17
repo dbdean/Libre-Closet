@@ -89,13 +89,23 @@ export class GarmentService {
       { populate: ['photo'], orderBy },
     );
 
-    if (dto.sort === 'most_worn' || dto.sort === 'least_worn') {
-      const wearCounts = await this.getGarmentWearCounts(
+    if (
+      dto.sort === 'most_worn' ||
+      dto.sort === 'least_worn' ||
+      dto.sort === 'last_worn_desc' ||
+      dto.sort === 'last_worn_asc'
+    ) {
+      const wearStats = await this.getGarmentWearStats(
         userId != null ? (viewOwner != null && viewOwner !== userId ? viewOwner : userId) : undefined,
       );
-      const dir = dto.sort === 'most_worn' ? -1 : 1;
+      const isCount = dto.sort === 'most_worn' || dto.sort === 'least_worn';
+      const dir = dto.sort === 'most_worn' || dto.sort === 'last_worn_desc' ? -1 : 1;
       garments.sort((a, b) => {
-        const diff = (wearCounts.get(a.id) ?? 0) - (wearCounts.get(b.id) ?? 0);
+        const aStat = wearStats.get(a.id);
+        const bStat = wearStats.get(b.id);
+        const aVal = isCount ? (aStat?.count ?? 0) : (aStat?.lastWornMs ?? 0);
+        const bVal = isCount ? (bStat?.count ?? 0) : (bStat?.lastWornMs ?? 0);
+        const diff = aVal - bVal;
         return diff !== 0 ? diff * dir : b.id - a.id;
       });
     }
@@ -125,21 +135,30 @@ export class GarmentService {
     }
   }
 
-  private async getGarmentWearCounts(ownerId?: number): Promise<Map<number, number>> {
+  private async getGarmentWearStats(
+    ownerId?: number,
+  ): Promise<Map<number, { count: number; lastWornMs: number }>> {
     const ownerFilter = ownerId != null ? { owner: { id: ownerId } } : { owner: null };
     const entries = await this.calendarRepository.find(
       { ...ownerFilter, wornAt: { $ne: null } },
       { populate: ['outfit.garments'] },
     );
-    const counts = new Map<number, number>();
+    const stats = new Map<number, { count: number; lastWornMs: number }>();
     for (const entry of entries) {
       const outfit = entry.outfit?.getEntity();
-      if (!outfit) continue;
+      if (!outfit || !entry.wornAt) continue;
+      const wornMs = entry.wornAt.getTime();
       for (const garment of outfit.garments.getItems()) {
-        counts.set(garment.id, (counts.get(garment.id) ?? 0) + 1);
+        const prev = stats.get(garment.id);
+        if (prev) {
+          prev.count += 1;
+          if (wornMs > prev.lastWornMs) prev.lastWornMs = wornMs;
+        } else {
+          stats.set(garment.id, { count: 1, lastWornMs: wornMs });
+        }
       }
     }
-    return counts;
+    return stats;
   }
 
   async findOne(
