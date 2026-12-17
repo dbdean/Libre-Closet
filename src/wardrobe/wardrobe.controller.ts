@@ -20,6 +20,7 @@ import { ConditionalAuthGuard } from '../auth/conditional-auth.guard';
 import { Payload } from '../auth/dto/payload.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
+import { ArchiveReason } from './archive-reason.enum';
 import { GarmentService } from './garment.service';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
@@ -93,12 +94,24 @@ export class WardrobeController {
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
     }));
+    const archiveReasons = this.buildArchiveReasons(i18n);
+    const activeArchiveReasonLabel = query.archiveReason
+      ? this.garmentService.resolveArchiveReasonLabel(query.archiveReason, i18n)
+      : undefined;
+    for (const g of garments) {
+      if (g.archiveReason) {
+        (g as unknown as { archiveReasonLabel?: string }).archiveReasonLabel =
+          this.garmentService.resolveArchiveReasonLabel(g.archiveReason, i18n);
+      }
+    }
     return {
       garments,
       availableCategories,
       colors: this.colorOptions(i18n),
       colorValues: Object.values(GarmentColor),
       availableSizes: filters.sizes,
+      archiveReasons,
+      activeArchiveReasonLabel,
       search: query,
       searchColorLabel: query.color
         ? this.garmentService.resolveColorLabel(query.color, i18n)
@@ -154,6 +167,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      archiveReason?: string;
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -185,6 +199,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        archiveReason: body.archiveReason,
       },
       viewOwner ?? userId,
     );
@@ -232,6 +247,11 @@ export class WardrobeController {
         i18n,
       ),
       colorsLabel: this.garmentService.resolveColorLabels(garment.color, i18n),
+      archiveReasonLabel: this.garmentService.resolveArchiveReasonLabel(
+        garment.archiveReason,
+        i18n,
+      ),
+      archiveReasons: this.buildArchiveReasons(i18n),
       canEdit,
       canDelete,
       canClone,
@@ -285,6 +305,7 @@ export class WardrobeController {
       colors: this.colorOptions(i18n),
       colorValues: colorEnumValues,
       customColors,
+      archiveReasons: this.buildArchiveReasons(i18n),
       viewOwner: viewOwner ?? null,
     };
   }
@@ -370,6 +391,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      archiveReason?: string;
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -394,6 +416,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        archiveReason: body.archiveReason,
       },
       viewOwner ?? userId,
       userId,
@@ -435,6 +458,7 @@ export class WardrobeController {
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @Query('ownerId') ownerId: string | undefined,
+    @Body() body?: { archiveReason?: string },
   ) {
     const userId = this.userId(req);
     const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
@@ -444,10 +468,18 @@ export class WardrobeController {
       throw new ForbiddenException();
     }
 
-    await this.garmentService.archive(id, userId);
+    const reason = this.garmentService.parseArchiveReason(body?.archiveReason);
+    await this.garmentService.archive(id, userId, reason);
     const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
     reply.header('HX-Redirect', `/wardrobe${redirectSuffix}`);
     return reply.send();
+  }
+
+  private buildArchiveReasons(i18n: I18nContext) {
+    return Object.values(ArchiveReason).map((value) => ({
+      value,
+      label: this.garmentService.resolveArchiveReasonLabel(value, i18n) ?? value,
+    }));
   }
 
   @Post(':id/nobg')

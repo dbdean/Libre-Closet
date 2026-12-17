@@ -254,6 +254,13 @@
         <span class="text-base-content/60 text-sm">{{t 'lang.DATE_AQUIRED'}}</span>
         <span class="font-medium">{{formatDate garment.dateAquired}}</span>
       </div>
+      {{/if}} {{#if garment.archived}}
+      <div class="flex justify-between items-center">
+        <span class="text-base-content/60 text-sm">{{t 'lang.ARCHIVE_REASON'}}</span>
+        <span class="badge badge-warning badge-sm font-medium">
+          {{#if archiveReasonLabel}}{{archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+        </span>
+      </div>
       {{/if}} {{#if garment.notes}}
       <div class="flex flex-col gap-1">
         <span class="text-base-content/60 text-sm">{{t 'lang.NOTES'}}</span>
@@ -313,14 +320,55 @@
 
   {{!-- Archive --}}
   {{#if canDelete}}
-  <button
-    class="btn btn-outline btn-sm w-full mb-6"
-    hx-post="/wardrobe/{{garment.id}}/archive"
-    hx-confirm="{{#if garment.archived}}{{t 'lang.CONFIRM_UNARCHIVE'}}{{else}}{{t 'lang.CONFIRM_ARCHIVE'}}{{/if}}"
-    hx-indicator="#loading"
-  >
-    {{#if garment.archived}}{{t 'lang.UNARCHIVE'}}{{else}}{{t 'lang.ARCHIVE'}}{{/if}}
-  </button>
+    {{#if garment.archived}}
+    <button
+      class="btn btn-outline btn-sm w-full mb-6"
+      hx-post="/wardrobe/{{garment.id}}/archive"
+      hx-confirm="{{t 'lang.CONFIRM_UNARCHIVE'}}"
+      hx-indicator="#loading"
+    >
+      {{t 'lang.UNARCHIVE'}}
+    </button>
+    {{else}}
+    <button
+      type="button"
+      class="btn btn-outline btn-sm w-full mb-6"
+      onclick="document.getElementById('archive-modal').showModal()"
+    >
+      {{t 'lang.ARCHIVE'}}
+    </button>
+    <dialog id="archive-modal" class="modal modal-bottom sm:modal-middle">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-2">{{t 'lang.ARCHIVE'}}</h3>
+        <p class="text-sm text-base-content/70 mb-4">{{t 'lang.SELECT_ARCHIVE_REASON'}}</p>
+        <form hx-post="/wardrobe/{{garment.id}}/archive" hx-indicator="#loading" class="flex flex-col gap-3">
+          {{#each archiveReasons}}
+          <label class="cursor-pointer flex items-center gap-3 p-2 rounded-lg border border-base-300 hover:bg-base-200">
+            <input
+              type="radio"
+              name="archiveReason"
+              value="{{this.value}}"
+              class="radio radio-sm radio-primary"
+              {{#ifEquals this.value 'in_storage'}}checked{{/ifEquals}}
+            />
+            <span class="text-sm font-medium">{{this.label}}</span>
+          </label>
+          {{/each}}
+          <div class="modal-action mt-4">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('archive-modal').close()">
+              {{t 'lang.CANCEL'}}
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm">
+              {{t 'lang.CONFIRM_ARCHIVE_BTN'}}
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+      </form>
+    </dialog>
+    {{/if}}
   {{/if}}
 
   {{!-- Delete --}}

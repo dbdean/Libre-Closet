@@ -10,5 +10,6 @@ export interface UpdateGarmentDto {
   notes?: string;
   washingDetails?: string;
   dateAquired?: string;
+  archiveReason?: string;
   files?: AsyncIterableIterator<MultipartFile>;
 }
