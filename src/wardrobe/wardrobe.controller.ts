@@ -225,8 +225,27 @@ export class WardrobeController {
       canClone = false;
     }
 
+    const isOwnGarment = userId == null || garment.owner?.id === userId;
+    const garmentOutfits = isOwnGarment
+      ? garment.outfits
+          .getItems()
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({
+            id: o.id,
+            name: o.name ?? null,
+            notes: o.notes ?? null,
+            garments: o.garments.getItems().map((g) => ({
+              id: g.id,
+              name: g.name,
+              photo: g.photo ? { fileName: g.photo.fileName } : null,
+            })),
+          }))
+      : [];
+
     return {
       garment,
+      garmentOutfits,
+      isOwnGarment,
       categoryLabel: this.garmentService.resolveCategoryLabel(
         garment.category,
         i18n,

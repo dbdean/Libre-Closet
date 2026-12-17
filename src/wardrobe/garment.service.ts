@@ -118,7 +118,12 @@ export class GarmentService {
     viewOwner?: number,
   ): Promise<Garment> {
     const garment = await this.garmentRepository.findOne(id, {
-      populate: ['photo', 'outfits'],
+      populate: [
+        'photo',
+        'outfits',
+        'outfits.garments',
+        'outfits.garments.photo',
+      ],
     });
     if (!garment) throw new NotFoundException('Garment not found');
     if (userId != null) {
