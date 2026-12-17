@@ -228,3 +228,47 @@
 </dialog>
 
 {{>dock}}
+
+<script>
+  (function () {
+    const FILTER_KEYS = ['keyword', 'category', 'color', 'size', 'archived'];
+    const params = new URLSearchParams(window.location.search);
+    const ownerScope = params.get('ownerId') || 'self';
+    const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
+
+    const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
+    try {
+      if (hasAnyFilterKey) {
+        const state = {};
+        let hasActiveFilter = false;
+        for (const key of FILTER_KEYS) {
+          const val = params.get(key) || '';
+          state[key] = val;
+          if (val) hasActiveFilter = true;
+        }
+        if (hasActiveFilter) {
+          localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+        } else {
+          localStorage.removeItem(FILTER_STORAGE_KEY);
+        }
+      } else {
+        const rawSaved = localStorage.getItem(FILTER_STORAGE_KEY);
+        if (rawSaved) {
+          const saved = JSON.parse(rawSaved);
+          let redirectNeeded = false;
+          if (saved && typeof saved === 'object') {
+            for (const key of FILTER_KEYS) {
+              if (typeof saved[key] === 'string' && saved[key]) {
+                params.set(key, saved[key]);
+                redirectNeeded = true;
+              }
+            }
+          }
+          if (redirectNeeded) {
+            window.location.replace(window.location.pathname + '?' + params.toString());
+          }
+        }
+      }
+    } catch (_) {}
+  })();
+</script>
