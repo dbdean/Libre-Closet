@@ -125,6 +125,7 @@
   "SHOW_ARCHIVED": "Show archived",
   "ARCHIVE_REASON": "Archive Reason",
   "ARCHIVE_REASON_IN_STORAGE": "In Storage",
+  "ARCHIVE_REASON_WISHLIST": "Wishlist",
   "ARCHIVE_REASON_SOLD": "Sold",
   "ARCHIVE_REASON_GIVEN_AWAY": "Given Away",
   "ARCHIVE_REASON_DISPOSED": "Disposed",

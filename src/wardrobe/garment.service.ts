@@ -489,6 +489,7 @@ export class GarmentService {
     if (!reason) return undefined;
     const keyMap: Record<ArchiveReason, string> = {
       [ArchiveReason.IN_STORAGE]: 'lang.ARCHIVE_REASON_IN_STORAGE',
+      [ArchiveReason.WISHLIST]: 'lang.ARCHIVE_REASON_WISHLIST',
       [ArchiveReason.SOLD]: 'lang.ARCHIVE_REASON_SOLD',
       [ArchiveReason.GIVEN_AWAY]: 'lang.ARCHIVE_REASON_GIVEN_AWAY',
       [ArchiveReason.DISPOSED]: 'lang.ARCHIVE_REASON_DISPOSED',
