@@ -10,7 +10,9 @@ export type GarmentSort =
   | 'acquired_desc'
   | 'acquired_asc'
   | 'most_worn'
-  | 'least_worn';
+  | 'least_worn'
+  | 'last_worn_desc'
+  | 'last_worn_asc';
 
 export interface SearchGarmentDto {
   keyword?: string;
