@@ -318,33 +318,87 @@
 
 <script>
   (function () {
-    const STORAGE_KEY = 'wardrobeSort';
+    const SORT_STORAGE_KEY = 'wardrobeSort';
+    const FILTER_KEYS = ['keyword', 'category', 'color', 'size', 'archived', 'archiveReason', 'tag'];
     const sortSelect = document.getElementById('wardrobe-sort');
+    const params = new URLSearchParams(window.location.search);
+    const ownerScope = params.get('ownerId') || 'self';
+    const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
+
+    let redirectNeeded = false;
+
     if (sortSelect) {
       const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
-      const params = new URLSearchParams(window.location.search);
       const urlSort = params.get('sort');
 
       try {
         if (urlSort && validValues.has(urlSort)) {
-          localStorage.setItem(STORAGE_KEY, urlSort);
+          localStorage.setItem(SORT_STORAGE_KEY, urlSort);
         } else if (!params.has('sort')) {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved && validValues.has(saved) && saved !== sortSelect.value) {
-            sortSelect.value = saved;
-            params.set('sort', saved);
-            window.location.replace(window.location.pathname + '?' + params.toString());
-            return;
+          const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
+          if (savedSort && validValues.has(savedSort) && savedSort !== sortSelect.value) {
+            sortSelect.value = savedSort;
+            params.set('sort', savedSort);
+            redirectNeeded = true;
           }
         }
       } catch (_) {}
 
       sortSelect.addEventListener('change', () => {
         try {
-          localStorage.setItem(STORAGE_KEY, sortSelect.value);
+          localStorage.setItem(SORT_STORAGE_KEY, sortSelect.value);
         } catch (_) {}
         sortSelect.form?.submit();
       });
+    }
+
+    const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
+    try {
+      if (hasAnyFilterKey) {
+        const state = {
+          keyword: params.get('keyword') || '',
+          category: params.get('category') || '',
+          color: params.get('color') || '',
+          size: params.get('size') || '',
+          archived: params.get('archived') || '',
+          archiveReason: params.get('archiveReason') || '',
+          tag: params.getAll('tag').filter(Boolean),
+        };
+        const hasActiveFilter =
+          Boolean(state.keyword || state.category || state.color || state.size || state.archived || state.archiveReason) ||
+          state.tag.length > 0;
+        if (hasActiveFilter) {
+          localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+        } else {
+          localStorage.removeItem(FILTER_STORAGE_KEY);
+        }
+      } else {
+        const rawSaved = localStorage.getItem(FILTER_STORAGE_KEY);
+        if (rawSaved) {
+          const saved = JSON.parse(rawSaved);
+          if (saved && typeof saved === 'object') {
+            for (const key of ['keyword', 'category', 'color', 'size', 'archived', 'archiveReason']) {
+              if (typeof saved[key] === 'string' && saved[key]) {
+                params.set(key, saved[key]);
+                redirectNeeded = true;
+              }
+            }
+            if (Array.isArray(saved.tag)) {
+              for (const t of saved.tag) {
+                if (typeof t === 'string' && t) {
+                  params.append('tag', t);
+                  redirectNeeded = true;
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (redirectNeeded) {
+      window.location.replace(window.location.pathname + '?' + params.toString());
+      return;
     }
 
     const activeKeys = new Set({{{json activeTagKeys}}} || []);
@@ -356,7 +410,12 @@
       const form = document.getElementById('search-form');
       if (!form) return;
       form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
-      if (!apply) return;
+      if (!apply) {
+        try {
+          localStorage.removeItem(FILTER_STORAGE_KEY);
+        } catch (_) {}
+        return;
+      }
       document.querySelectorAll("input[name='modal-tag']:checked").forEach((cb) => {
         const input = document.createElement('input');
         input.type = 'hidden';
