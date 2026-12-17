@@ -1,5 +1,7 @@
 import { EntityRepository, wrap } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
+import { MultipartFile } from '@fastify/multipart';
+import { randomUUID } from 'crypto';
 import {
   ForbiddenException,
   Injectable,
@@ -7,9 +9,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
+import { File } from '../dal/entity/file.entity';
 import { Garment } from '../dal/entity/garment.entity';
 import { Outfit, OutfitSlot } from '../dal/entity/outfit.entity';
 import { User } from '../dal/entity/user.entity';
+import { FileService } from '../file/file-service.abstract';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentService } from './garment.service';
 import { CreateOutfitDto } from './dto/create-outfit.dto';
@@ -26,25 +30,26 @@ export class OutfitService {
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
     private readonly garmentService: GarmentService,
+    private readonly fileService: FileService,
   ) {}
 
   async findAll(userId?: number): Promise<Outfit[]> {
     if (userId != null) {
       return this.outfitRepository.find(
         { owner: { id: userId } },
-        { populate: ['garments', 'garments.photo'] },
+        { populate: ['garments', 'garments.photo', 'selfie'] },
       );
     }
     // AUTH_ENABLED=false: only return outfits that belong to no user
     return this.outfitRepository.find(
       { owner: null },
-      { populate: ['garments', 'garments.photo'] },
+      { populate: ['garments', 'garments.photo', 'selfie'] },
     );
   }
 
   async findOne(id: number, userId?: number): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(id, {
-      populate: ['garments', 'garments.photo'],
+      populate: ['garments', 'garments.photo', 'selfie'],
     });
     if (!outfit) throw new NotFoundException('Outfit not found');
     if (userId != null) {
@@ -60,7 +65,7 @@ export class OutfitService {
   async findOneByShareableId(shareableId: string): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(
       { shareableId },
-      { populate: ['garments', 'garments.photo'] },
+      { populate: ['garments', 'garments.photo', 'selfie'] },
     );
     if (!outfit) throw new NotFoundException('Outfit not found');
     return outfit;
@@ -121,8 +126,84 @@ export class OutfitService {
     return outfit;
   }
 
+  async updateSelfie(
+    id: number,
+    files: AsyncIterableIterator<MultipartFile>,
+    userId?: number,
+  ): Promise<Outfit> {
+    let photoPromise: Promise<File> | undefined;
+    let nobgPromise: Promise<void> | undefined;
+    const selfieFileName = `${randomUUID()}.webp`;
+
+    for await (const file of files) {
+      if (file.fieldname === 'photo') {
+        photoPromise = this.fileService.storeImageFromFileUpload(
+          file,
+          userId,
+          selfieFileName,
+        );
+      } else if (file.fieldname === 'nobgPhoto') {
+        nobgPromise = this.fileService.storeNobgVariantFromStream(
+          file.file,
+          selfieFileName,
+        );
+      } else {
+        file.file.resume();
+      }
+    }
+
+    let selfie: File | undefined;
+    if (photoPromise) {
+      [selfie] = await Promise.all([
+        photoPromise,
+        nobgPromise ?? Promise.resolve(),
+      ]);
+    }
+
+    const outfit = await this.findOne(id, userId);
+    if (selfie) {
+      await this.deleteOldSelfie(outfit);
+      outfit.selfie = selfie as any;
+      await this.outfitRepository.getEntityManager().flush();
+    }
+    return outfit;
+  }
+
+  async updateSelfieNobg(
+    id: number,
+    nobgPhoto: MultipartFile | undefined,
+    userId?: number,
+  ): Promise<void> {
+    const outfit = await this.findOne(id, userId);
+    if (!outfit.selfie?.fileName || !nobgPhoto) return;
+    await this.fileService.storeNobgVariantFromStream(
+      nobgPhoto.file,
+      outfit.selfie.fileName,
+    );
+  }
+
+  async removeSelfie(id: number, userId?: number): Promise<void> {
+    const outfit = await this.findOne(id, userId);
+    await this.deleteOldSelfie(outfit);
+    outfit.selfie = undefined;
+    await this.outfitRepository.getEntityManager().flush();
+  }
+
+  private async deleteOldSelfie(outfit: Outfit): Promise<void> {
+    const oldFileName = outfit.selfie?.fileName;
+    if (!oldFileName) return;
+    await this.fileService
+      .delete(oldFileName)
+      .catch((err) => this.logger.warn(err));
+    const nobgFileName = this.fileService.nobgFileName(oldFileName);
+    await this.fileService
+      .delete(nobgFileName)
+      .catch((err) => this.logger.warn(err));
+  }
+
   async remove(id: number, userId?: number): Promise<void> {
     const outfit = await this.findOne(id, userId);
+    await this.deleteOldSelfie(outfit);
     await this.outfitRepository.getEntityManager().removeAndFlush(outfit);
   }
 
