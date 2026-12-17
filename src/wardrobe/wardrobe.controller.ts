@@ -274,9 +274,28 @@ export class WardrobeController {
       };
     });
 
+    const isOwnGarment = userId == null || garment.owner?.id === userId;
+    const garmentOutfits = isOwnGarment
+      ? garment.outfits
+          .getItems()
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({
+            id: o.id,
+            name: o.name ?? null,
+            notes: o.notes ?? null,
+            garments: o.garments.getItems().map((g) => ({
+              id: g.id,
+              name: g.name,
+              photo: g.photo ? { fileName: g.photo.fileName } : null,
+            })),
+          }))
+      : [];
+
     return {
       garment,
       garmentTags,
+      garmentOutfits,
+      isOwnGarment,
       categoryLabel: this.garmentService.resolveCategoryLabel(
         garment.category,
         i18n,
@@ -339,9 +358,28 @@ export class WardrobeController {
       raw: t.namespace ? `${t.namespace}:${t.value}` : t.value,
     }));
 
+    const isOwnGarment = userId == null || garment.owner?.id === userId;
+    const garmentOutfits = isOwnGarment
+      ? garment.outfits
+          .getItems()
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({
+            id: o.id,
+            name: o.name ?? null,
+            notes: o.notes ?? null,
+            garments: o.garments.getItems().map((g) => ({
+              id: g.id,
+              name: g.name,
+              photo: g.photo ? { fileName: g.photo.fileName } : null,
+            })),
+          }))
+      : [];
+
     return {
       garment,
       garmentTags,
+      garmentOutfits,
+      isOwnGarment,
       tagGroups: filters.tagGroups,
       categories,
       colors: colorEnumValues,
@@ -379,9 +417,28 @@ export class WardrobeController {
       raw: t.namespace ? `${t.namespace}:${t.value}` : t.value,
     }));
 
+    const isOwnGarment = userId == null || garment.owner?.id === userId;
+    const garmentOutfits = isOwnGarment
+      ? garment.outfits
+          .getItems()
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({
+            id: o.id,
+            name: o.name ?? null,
+            notes: o.notes ?? null,
+            garments: o.garments.getItems().map((g) => ({
+              id: g.id,
+              name: g.name,
+              photo: g.photo ? { fileName: g.photo.fileName } : null,
+            })),
+          }))
+      : [];
+
     return {
       garment,
       garmentTags,
+      garmentOutfits,
+      isOwnGarment,
       tagGroups: filters.tagGroups,
       isClone: true,
       cloneName: garment.name ? `${garment.name} (cloned)` : undefined,
