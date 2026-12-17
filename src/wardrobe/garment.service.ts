@@ -18,6 +18,7 @@ import { CreateGarmentDto } from './dto/create-garment.dto';
 import { UpdateGarmentDto } from './dto/update-garment.dto';
 import { SearchGarmentDto } from './dto/search-garment.dto';
 import { GarmentCategory } from './garment-category.enum';
+import { ArchiveReason } from './archive-reason.enum';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 
 const CANONICAL_SIZES = [
@@ -62,11 +63,16 @@ export class GarmentService {
     viewOwner?: number,
   ): Promise<Garment[]> {
     const normalizedSize = this.normalizeSize(dto.size);
+    const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const searchConditions: FilterQuery<Garment> = {
       ...(dto.category ? { category: dto.category } : {}),
       ...(dto.color ? { color: dto.color } : {}),
       ...(normalizedSize ? { size: normalizedSize } : {}),
-      ...(dto.archived !== 'true' ? { archived: false } : {}),
+      ...(validArchiveReason
+        ? { archived: true, archiveReason: validArchiveReason }
+        : dto.archived !== 'true'
+          ? { archived: false }
+          : {}),
       ...(dto.keyword
         ? {
             $or: [
@@ -404,6 +410,9 @@ export class GarmentService {
       garment.dateAquired = dto.dateAquired
         ? new Date(dto.dateAquired)
         : undefined;
+    if ('archiveReason' in dto && garment.archived) {
+      garment.archiveReason = this.parseArchiveReason(dto.archiveReason);
+    }
 
     await this.garmentRepository.getEntityManager().flush();
     return garment;
@@ -450,11 +459,42 @@ export class GarmentService {
     await this.garmentRepository.getEntityManager().removeAndFlush(garment);
   }
 
-  async archive(id: number, userId?: number): Promise<Garment> {
+  async archive(
+    id: number,
+    userId?: number,
+    reason?: ArchiveReason,
+  ): Promise<Garment> {
     const garment = await this.findOne(id, userId);
-    garment.archived = !garment.archived;
+    if (garment.archived) {
+      garment.archived = false;
+      garment.archiveReason = undefined;
+    } else {
+      garment.archived = true;
+      garment.archiveReason = reason;
+    }
     await this.garmentRepository.getEntityManager().flush();
     return garment;
+  }
+
+  parseArchiveReason(input?: string): ArchiveReason | undefined {
+    if (!input) return undefined;
+    const valid = Object.values(ArchiveReason) as string[];
+    return valid.includes(input) ? (input as ArchiveReason) : undefined;
+  }
+
+  resolveArchiveReasonLabel(
+    reason: ArchiveReason | string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    const keyMap: Record<ArchiveReason, string> = {
+      [ArchiveReason.IN_STORAGE]: 'lang.ARCHIVE_REASON_IN_STORAGE',
+      [ArchiveReason.SOLD]: 'lang.ARCHIVE_REASON_SOLD',
+      [ArchiveReason.GIVEN_AWAY]: 'lang.ARCHIVE_REASON_GIVEN_AWAY',
+      [ArchiveReason.DISPOSED]: 'lang.ARCHIVE_REASON_DISPOSED',
+    };
+    const key = keyMap[reason as ArchiveReason];
+    return key ? i18n.t(key) : reason;
   }
 
   private normalizeSize(input?: string): string | undefined {
