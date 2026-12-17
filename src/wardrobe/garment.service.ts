@@ -108,9 +108,43 @@ export class GarmentService {
         const diff = aVal - bVal;
         return diff !== 0 ? diff * dir : b.id - a.id;
       });
+      for (const g of garments) {
+        const stat = wearStats.get(g.id);
+        (g as Garment & { sortLabel?: string }).sortLabel = isCount
+          ? this.formatWearCount(stat?.count ?? 0)
+          : this.formatLastWorn(stat?.lastWornMs);
+      }
+    } else if (dto.sort === 'brand_asc') {
+      for (const g of garments) {
+        (g as Garment & { sortLabel?: string }).sortLabel = g.brand?.trim() || 'No brand';
+      }
+    } else if (dto.sort === 'acquired_desc' || dto.sort === 'acquired_asc') {
+      for (const g of garments) {
+        (g as Garment & { sortLabel?: string }).sortLabel = g.dateAquired
+          ? `Acquired ${this.formatShortDate(g.dateAquired)}`
+          : 'No purchase date';
+      }
     }
 
     return garments;
+  }
+
+  private formatWearCount(count: number): string {
+    if (count === 0) return 'Never worn';
+    return count === 1 ? '1 wear' : `${count} wears`;
+  }
+
+  private formatLastWorn(ms?: number): string {
+    if (!ms) return 'Never worn';
+    return `Worn ${this.formatShortDate(new Date(ms))}`;
+  }
+
+  private formatShortDate(date: Date): string {
+    return date.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   }
 
   private resolveOrderBy(sort?: string): Record<string, 'ASC' | 'DESC'> {
