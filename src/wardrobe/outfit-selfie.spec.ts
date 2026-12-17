@@ -25,6 +25,9 @@ describe('OutfitService selfie methods', () => {
       nobgFileName: jest.fn((name: string) =>
         name.replace(/(\.[^.]+)$/, '-nobg$1'),
       ),
+      nobgFullFileName: jest.fn((name: string) =>
+        name.replace(/(\.[^.]+)$/, '-nobg-full$1'),
+      ),
     };
     service = new OutfitService(
       outfitRepository as any,
@@ -64,6 +67,7 @@ describe('OutfitService selfie methods', () => {
     expect(fileService.storeNobgVariantFromStream).toHaveBeenCalledTimes(1);
     expect(fileService.delete).toHaveBeenCalledWith('old-selfie.webp');
     expect(fileService.delete).toHaveBeenCalledWith('old-selfie-nobg.webp');
+    expect(fileService.delete).toHaveBeenCalledWith('old-selfie-nobg-full.webp');
     expect(result.selfie).toBe(newSelfie);
     expect(em.flush).toHaveBeenCalledTimes(1);
   });
@@ -80,6 +84,7 @@ describe('OutfitService selfie methods', () => {
 
     expect(fileService.delete).toHaveBeenCalledWith('selfie.webp');
     expect(fileService.delete).toHaveBeenCalledWith('selfie-nobg.webp');
+    expect(fileService.delete).toHaveBeenCalledWith('selfie-nobg-full.webp');
     expect(outfit.selfie).toBeUndefined();
     expect(em.flush).toHaveBeenCalledTimes(1);
   });
@@ -96,6 +101,7 @@ describe('OutfitService selfie methods', () => {
 
     expect(fileService.delete).toHaveBeenCalledWith('selfie.webp');
     expect(fileService.delete).toHaveBeenCalledWith('selfie-nobg.webp');
+    expect(fileService.delete).toHaveBeenCalledWith('selfie-nobg-full.webp');
     expect(em.removeAndFlush).toHaveBeenCalledWith(outfit);
   });
 });
