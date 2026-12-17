@@ -283,6 +283,27 @@
   </div>
   {{!-- Outfits --}}
   {{#if isOwnGarment}}
+  {{#if garmentSelfies.length}}
+  <div class="card bg-base-100 shadow-sm mb-4">
+    <div class="card-body gap-3">
+      <h2 class="text-base-content/60 text-sm">{{t 'lang.SELFIE'}} ({{garmentSelfies.length}})</h2>
+      <div class="flex flex-wrap gap-2">
+        {{#each garmentSelfies}}
+        <a href="/outfits/{{this.id}}" class="flex flex-col items-center gap-1 w-20 no-underline" title="{{#if this.name}}{{this.name}}{{else}}{{this.wornText}}{{/if}}">
+          <img
+            src="/file/nobg/{{this.selfie.fileName}}"
+            alt="{{#if this.name}}{{this.name}}{{else}}{{t 'lang.SELFIE'}}{{/if}}"
+            class="size-20 rounded-box object-cover ring-2 ring-primary/30"
+          />
+          {{#if this.name}}
+          <span class="text-xs text-center line-clamp-1 leading-tight">{{this.name}}</span>
+          {{/if}}
+        </a>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+  {{/if}}
   <div class="card bg-base-100 shadow-sm mb-4">
     <div class="card-body gap-3">
       <div class="flex items-center justify-between">
@@ -308,6 +329,13 @@
           {{/if}}
           {{#if this.garments.length}}
           <div class="flex flex-wrap gap-1">
+            {{#if this.selfie}}
+            <img
+              src="/file/nobg/{{this.selfie.fileName}}"
+              alt="{{#if this.name}}{{this.name}}{{else}}{{t 'lang.SELFIE'}}{{/if}}"
+              class="size-12 rounded object-cover ring-2 ring-primary/40"
+            />
+            {{/if}}
             {{#each this.garments}}
             {{#if this.photo}}
             <img
