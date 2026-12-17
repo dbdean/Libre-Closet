@@ -71,29 +71,43 @@
     </button>
 
     {{#if search.category}}
-    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{search.category}} &times;
     </a>
     {{/if}}
     {{#if search.color}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{searchColorLabel}} &times;
     </a>
     {{/if}}
     {{#if search.size}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
       {{search.size}} &times;
     </a>
     {{/if}}
     {{#if search.archived}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{t 'lang.ARCHIVED'}} &times;
     </a>
     {{/if}}
+
+    <select name="sort" form="search-form" onchange="this.form.submit()" aria-label="Sort order"
+      class="select select-bordered select-xs ml-auto">
+      <option value="newest" {{#ifEquals search.sort 'newest'}}selected{{/ifEquals}}>Newest</option>
+      <option value="oldest" {{#ifEquals search.sort 'oldest'}}selected{{/ifEquals}}>Oldest</option>
+      <option value="most_worn" {{#ifEquals search.sort 'most_worn'}}selected{{/ifEquals}}>Most Worn</option>
+      <option value="least_worn" {{#ifEquals search.sort 'least_worn'}}selected{{/ifEquals}}>Least Worn</option>
+      <option value="name_asc" {{#ifEquals search.sort 'name_asc'}}selected{{/ifEquals}}>Name (A–Z)</option>
+      <option value="name_desc" {{#ifEquals search.sort 'name_desc'}}selected{{/ifEquals}}>Name (Z–A)</option>
+      <option value="brand_asc" {{#ifEquals search.sort 'brand_asc'}}selected{{/ifEquals}}>Brand (A–Z)</option>
+      <option value="category" {{#ifEquals search.sort 'category'}}selected{{/ifEquals}}>Category</option>
+      <option value="acquired_desc" {{#ifEquals search.sort 'acquired_desc'}}selected{{/ifEquals}}>Date Acquired (Newest)</option>
+      <option value="acquired_asc" {{#ifEquals search.sort 'acquired_asc'}}selected{{/ifEquals}}>Date Acquired (Oldest)</option>
+    </select>
   </div>
 
   {{!-- Search input row --}}
