@@ -37,9 +37,12 @@ async function bootstrap() {
 
   // Security headers on all responses
   // eslint-disable-next-line @typescript-eslint/require-await -- Fastify onSend hook must return a Promise if not using the callback (next) pattern
+  const frameAncestors = process.env.FRAME_ANCESTORS?.trim();
   fastify.addHook('onSend', async (_request, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('X-Frame-Options', 'DENY');
+    if (!frameAncestors) {
+      reply.header('X-Frame-Options', 'DENY');
+    }
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header(
       'Strict-Transport-Security',
@@ -47,7 +50,7 @@ async function bootstrap() {
     );
     reply.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://static.cloudflareinsights.com; worker-src 'self' blob:; frame-ancestors 'none';",
+      `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://static.cloudflareinsights.com; worker-src 'self' blob:; frame-ancestors ${frameAncestors ? `'self' ${frameAncestors}` : "'none'"};`,
     );
     return payload;
   });
