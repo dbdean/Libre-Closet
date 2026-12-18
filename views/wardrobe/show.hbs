@@ -85,11 +85,19 @@
         alt="{{#if this.name}}{{this.name}}{{else}}{{t 'lang.SELFIE'}}{{/if}}"
         class="object-cover w-full h-full"
       />
-      <span
-        class="absolute bottom-8 left-2 max-w-[85%] truncate rounded-full bg-base-100/80 backdrop-blur-sm px-2.5 py-0.5 text-xs font-medium shadow-sm"
+      <div
+        class="absolute bottom-8 left-2 max-w-[85%] rounded-xl bg-base-100/80 backdrop-blur-sm px-2.5 py-1 shadow-sm"
       >
-        {{#if this.name}}{{this.name}}{{else if this.wornText}}{{this.wornText}}{{else}}{{t 'lang.SELFIE'}}{{/if}}
-      </span>
+        {{#if this.name}}
+        <span class="block text-xs font-medium leading-tight truncate">{{this.name}}</span>
+        {{/if}}
+        {{#if this.wornText}}
+        <span class="block text-[11px] text-base-content/70 leading-tight truncate">{{this.wornText}}</span>
+        {{/if}}
+        {{#unless this.name}}{{#unless this.wornText}}
+        <span class="block text-xs font-medium leading-tight">{{t 'lang.SELFIE'}}</span>
+        {{/unless}}{{/unless}}
+      </div>
     </a>
     {{/each}}
     {{/if}}
