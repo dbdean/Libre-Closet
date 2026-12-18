@@ -148,123 +148,6 @@
   </div>
 
   {{#if canEdit}}
-  <dialog id="garmentPhotoActionsModal" class="modal modal-bottom sm:modal-middle">
-    <div class="modal-box">
-      <h3 class="font-bold text-base mb-3">{{garment.name}}</h3>
-      <div class="flex flex-col gap-3">
-        {{#if garment.photo}}
-        <button id="actionEditMaskBtn" type="button" class="btn btn-neutral btn-sm w-full">
-          Edit Mask
-        </button>
-        <div class="divider my-0 text-xs text-base-content/50">or replace photo</div>
-        {{/if}}
-        {{!-- Photo upload --}}
-        <form
-          hx-post="/wardrobe/{{garment.id}}/photo{{#if viewOwner}}?ownerId={{viewOwner}}{{/if}}"
-          hx-encoding="multipart/form-data"
-          hx-indicator="#loading"
-          hx-target="main"
-          hx-select="main"
-          hx-swap="outerHTML"
-          class="flex flex-col gap-2"
-        >
-          <input
-            type="file"
-            id="nobgPhotoInput"
-            name="nobgPhoto"
-            class="hidden"
-            accept="image/webp"
-          />
-          <div class="flex gap-2 items-center">
-            <input
-              type="file"
-              id="photoInput"
-              name="photo"
-              class="file-input file-input-sm flex-1"
-              accept="image/jpeg,image/png,image/gif,image/webp"
-            />
-            <input
-              type="file"
-              id="photoCaptureInput"
-              class="hidden"
-              accept="image/jpeg,image/png,image/gif,image/webp"
-              capture="environment"
-            />
-            <button
-              id="photoCaptureBtn"
-              type="button"
-              class="btn btn-neutral btn-sm btn-square"
-              title="{{t 'lang.TAKE_PHOTO'}}"
-              aria-label="{{t 'lang.TAKE_PHOTO'}}"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.5"
-                stroke="currentColor"
-                class="size-4"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.174C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-6.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"
-                />
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"
-                />
-              </svg>
-            </button>
-            <button id="photoBtn" class="btn btn-neutral btn-sm" disabled>
-              {{#if garment.photo}}{{t 'lang.UPDATE_PHOTO'}}{{else}}{{t
-              'lang.ADD_PHOTO'}}{{/if}}
-            </button>
-            <span
-              id="loading"
-              class="htmx-indicator loading loading-ring loading-sm"
-            ></span>
-          </div>
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              id="bgRemovalToggle"
-              class="toggle toggle-sm"
-              checked
-            />
-            <span class="text-sm">{{t 'lang.BG_REMOVAL_TOGGLE'}}</span>
-          </label>
-          <div
-            id="bgStatus"
-            class="hidden flex flex-col gap-1 text-sm text-base-content/60"
-            data-text-default="{{t 'lang.REMOVING_BACKGROUND'}}"
-            data-text-downloading="{{t 'lang.BG_STAGE_DOWNLOADING'}}"
-            data-text-decoding="{{t 'lang.BG_STAGE_DECODING'}}"
-            data-text-inference="{{t 'lang.BG_STAGE_INFERENCE'}}"
-            data-text-mask="{{t 'lang.BG_STAGE_MASK'}}"
-            data-text-encoding="{{t 'lang.BG_STAGE_ENCODING'}}"
-            data-text-hint-typical="{{t 'lang.BG_HINT_TYPICAL_DURATION'}}"
-            data-text-hint-slow="{{t 'lang.BG_HINT_STILL_WORKING'}}"
-          >
-            <div class="flex items-center gap-2">
-              <span class="loading loading-spinner loading-xs"></span>
-              <span id="bgStatusText">{{t 'lang.REMOVING_BACKGROUND'}}</span>
-            </div>
-            <span id="bgStatusHint" class="text-xs opacity-80"
-              >{{t 'lang.BG_HINT_TYPICAL_DURATION'}}</span
-            >
-          </div>
-        </form>
-      </div>
-      <div class="modal-action">
-        <form method="dialog">
-          <button class="btn btn-ghost btn-sm">Cancel</button>
-        </form>
-      </div>
-    </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
-  </dialog>
   <script type="module">
     import { wireUpPhotoInput, wireUpEditMaskBtn, isBgRemovalEnabled } from '/js/background-removal.js';
 
@@ -312,13 +195,15 @@
     }
     {{/if}}
 
-    const actionsModal = document.getElementById('garmentPhotoActionsModal');
     document.querySelectorAll('[data-garment-photo-trigger]').forEach((el) => {
-      el.addEventListener('click', () => actionsModal?.showModal());
-    });
-    document.getElementById('actionEditMaskBtn')?.addEventListener('click', () => {
-      actionsModal?.close();
-      document.getElementById('editMaskBtn')?.click();
+      el.addEventListener('click', () => {
+        const editBtn = document.getElementById('editMaskBtn');
+        if (editBtn && editBtn.style.display !== 'none') {
+          editBtn.click();
+        } else {
+          document.getElementById('maskEditorDialog')?.showModal();
+        }
+      });
     });
   </script>
   {{/if}}
@@ -579,7 +464,7 @@
   >
     {{t 'lang.DELETE'}}
   </button>
-  {{/if}} {{>maskEditorModal}}
+  {{/if}} {{>maskEditorModal showGarmentPhotoForm=canEdit}}
 </main>
 
 {{#if justCreated}}
