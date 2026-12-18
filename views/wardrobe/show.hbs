@@ -315,7 +315,6 @@
       const prevBtn = document.getElementById('carouselPrevBtn');
       const nextBtn = document.getElementById('carouselNextBtn');
       let current = 0;
-      let paused = false;
 
       function goTo(idx) {
         current = (idx + slides.length) % slides.length;
@@ -363,12 +362,8 @@
         goTo(current + 1);
       });
 
-      carousel.addEventListener('mouseenter', () => { paused = true; });
-      carousel.addEventListener('mouseleave', () => { paused = false; });
-
       let touchStartX = null;
       carousel.addEventListener('touchstart', (e) => {
-        paused = true;
         touchStartX = e.changedTouches[0]?.clientX ?? null;
       }, { passive: true });
       carousel.addEventListener('touchend', (e) => {
@@ -380,16 +375,7 @@
           }
         }
         touchStartX = null;
-        paused = false;
       }, { passive: true });
-
-      setInterval(() => {
-        const actionsOpen = document.getElementById('garmentPhotoActionsModal')?.open;
-        const maskOpen = document.getElementById('maskEditorModal')?.open;
-        if (!paused && !actionsOpen && !maskOpen) {
-          goTo(current + 1);
-        }
-      }, 4000);
     })();
   </script> {{!-- Metadata --}}
   <div class="card bg-base-100 shadow-sm mb-4">
