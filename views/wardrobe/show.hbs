@@ -219,6 +219,17 @@
       document.getElementById('editMaskBtn')?.style.setProperty('display', 'none');
     }
     {{/if}}
+
+    document.querySelectorAll('[data-garment-photo-trigger]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const editBtn = document.getElementById('editMaskBtn');
+        if (editBtn && editBtn.style.display !== 'none') {
+          editBtn.click();
+        } else {
+          document.getElementById('maskEditorDialog')?.showModal();
+        }
+      });
+    });
   </script>
   {{/if}} {{!-- Metadata --}}
   <div class="card bg-base-100 shadow-sm mb-4">
@@ -333,7 +344,7 @@
   >
     {{t 'lang.DELETE'}}
   </button>
-  {{/if}} {{>maskEditorModal}}
+  {{/if}} {{>maskEditorModal showGarmentPhotoForm=canEdit}}
 </main>
 
 {{#if justCreated}}
