@@ -1,0 +1,53 @@
+<a
+  href="{{fallbackHref}}{{#if ownerId}}?ownerId={{ownerId}}{{/if}}"
+  class="btn btn-ghost btn-sm btn-circle"
+  data-back-link
+>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke-width="2"
+    stroke="currentColor"
+    class="size-4"
+  >
+    <path
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
+    />
+  </svg>
+</a>
+<script>
+  (function () {
+    const key = 'lc_back:' + location.pathname;
+    try {
+      if (document.referrer) {
+        const ref = new URL(document.referrer);
+        if (ref.origin === location.origin && ref.pathname !== location.pathname) {
+          sessionStorage.setItem(key, document.referrer);
+        }
+      }
+    } catch {}
+    const link = document.querySelector('[data-back-link]');
+    if (!link) return;
+    link.addEventListener('click', function (e) {
+      try {
+        if (document.referrer) {
+          const ref = new URL(document.referrer);
+          if (ref.origin === location.origin && ref.pathname !== location.pathname) {
+            e.preventDefault();
+            history.back();
+            return;
+          }
+        }
+        const saved = sessionStorage.getItem(key);
+        if (saved) {
+          e.preventDefault();
+          sessionStorage.removeItem(key);
+          location.href = saved;
+        }
+      } catch {}
+    });
+  })();
+</script>
