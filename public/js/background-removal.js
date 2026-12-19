@@ -202,7 +202,7 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
     try {
       const [origResp, nobgResp] = await Promise.all([
         fetch(`/file/${fileName}`),
-        fetch(`/file/nobg/${fileName}`),
+        fetch(`/file/nobg/${fileName}`, { cache: 'no-store' }),
       ]);
       const origBlob = await origResp.blob();
       const nobgBlob = await nobgResp.blob();
@@ -220,6 +220,8 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
       const formData = new FormData();
       formData.append('nobgPhoto', new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
       await fetch(`/wardrobe/${garmentId}/nobg`, { method: 'POST', body: formData });
+      // Refresh the browser's cached nobg entry so list views show the edit immediately.
+      fetch(`/file/nobg/${fileName}`, { cache: 'reload' }).catch(() => {});
 
       // Display the edited result directly from the in-memory blob — avoids
       // any browser cache serving the old nobg image after the POST.
