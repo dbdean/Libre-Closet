@@ -219,6 +219,11 @@
   "ADD_TO_CALENDAR": "Add to Calendar",
   "CALENDAR_ADD_OUTFIT_PROMPT": "Add outfit to Calendar?",
   "CALENDAR_OUTFIT_ADDED": "Outfit added to calendar!",
+  "DAYS_WORN": "Days worn",
+  "NEVER_WORN": "Never worn yet.",
+  "PLANNED": "Planned",
+  "ASSIGN_DAY": "Add",
+  "REMOVE": "Remove",
   "validation": {
     "IS_EMAIL": "Please provide a valid email address",
     "MIN_PASSWORD_LENGTH": "Password must be at least 8 characters long",
