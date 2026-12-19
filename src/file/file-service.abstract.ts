@@ -50,6 +50,19 @@ export abstract class FileService implements FileServiceInterface {
       : `${fileName.slice(0, extIndex)}-nobg-full${fileName.slice(extIndex)}`;
   }
 
+  public cropFileName(fileName: string): string {
+    const extIndex = fileName.lastIndexOf('.');
+    return extIndex === -1
+      ? `${fileName}-crop.json`
+      : `${fileName.slice(0, extIndex)}-crop.json`;
+  }
+
+  async getCropVariant(fileName: string): Promise<Readable | null> {
+    const cropName = this.cropFileName(fileName);
+    const existing = await this.get(cropName).catch(() => undefined);
+    return existing ?? null;
+  }
+
   async getNobgVariant(fileName: string): Promise<Readable | null> {
     const nobgName = this.nobgFileName(fileName);
 
@@ -106,10 +119,14 @@ export abstract class FileService implements FileServiceInterface {
 
     const nobgName = this.nobgFileName(originalFileName);
     const nobgFullName = this.nobgFullFileName(originalFileName);
+    const cropName = this.cropFileName(originalFileName);
 
     await Promise.all([
       this.store(nobgFullName, Readable.from(fullBuffer)),
       this.store(nobgName, Readable.from(croppedBuffer)),
+      crop
+        ? this.store(cropName, Readable.from(Buffer.from(JSON.stringify(crop))))
+        : this.delete(cropName).catch(() => undefined),
     ]);
   }
 
