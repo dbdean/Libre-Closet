@@ -40,7 +40,24 @@ export class OutfitController {
   @Get()
   @Render('outfits/index')
   async index(@Req() req: FastifyRequest) {
-    const outfits = await this.outfitService.findAll(this.userId(req));
+    const userId = this.userId(req);
+    const outfitList = await this.outfitService.findAll(userId);
+    const wornDatesMap = await this.calendarService.getWornDatesByOutfitIds(
+      outfitList.map((o) => o.id),
+      userId,
+    );
+    const outfits = outfitList.map((outfit) => {
+      const allWornDays = wornDatesMap.get(outfit.id) ?? [];
+      const wornDays = allWornDays.slice(0, 3);
+      return {
+        id: outfit.id,
+        name: outfit.name,
+        notes: outfit.notes,
+        garments: outfit.garments,
+        wornDays,
+        extraWornDaysCount: Math.max(0, allWornDays.length - wornDays.length),
+      };
+    });
     return { outfits };
   }
 
@@ -129,9 +146,15 @@ export class OutfitController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: FastifyRequest,
   ) {
-    const outfit = await this.outfitService.findOne(id, this.userId(req));
+    const userId = this.userId(req);
+    const outfit = await this.outfitService.findOne(id, userId);
+    const calendarEntries = await this.calendarService.getEntriesForOutfit(
+      id,
+      userId,
+    );
+    const wornDaysCount = calendarEntries.filter((e) => e.isWorn).length;
     const garments = outfit.garments.getItems();
-    return { outfit, garments };
+    return { outfit, garments, calendarEntries, wornDaysCount };
   }
 
   @Get(':id/edit')
