@@ -476,10 +476,19 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const onZoomOut = () => applyZoom(zoomLevel - 0.5);
     const onZoomIn = () => applyZoom(zoomLevel + 0.5);
     const onZoomReset = () => applyZoom(1);
+    const onWheel = (e) => {
+      if (brushMode === 'crop') return;
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.25 : -0.25;
+      applyZoom(zoomLevel + step);
+      const pos = toCanvasPos(e.clientX, e.clientY);
+      drawBrushPreview(pos.x, pos.y, pos.r);
+    };
 
     zoomOutBtn?.addEventListener('click', onZoomOut);
     zoomInBtn?.addEventListener('click', onZoomIn);
     zoomResetBtn?.addEventListener('click', onZoomReset);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
 
     const onEraseClick = () => setMode('erase');
     const onRestoreClick = () => setMode('restore');
@@ -534,6 +543,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       zoomOutBtn?.removeEventListener('click', onZoomOut);
       zoomInBtn?.removeEventListener('click', onZoomIn);
       zoomResetBtn?.removeEventListener('click', onZoomReset);
+      canvas.removeEventListener('wheel', onWheel);
       sizeInput.removeEventListener('input', onSizeChange);
       acceptBtn.removeEventListener('click', onAccept);
       skipBtn.removeEventListener('click', onSkip);
