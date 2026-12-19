@@ -24,7 +24,7 @@
             Reset crop
           </button>
         </div>
-        <div id="maskBrushSizeWrap" class="flex items-center gap-2 flex-1 min-w-32">
+        <div id="maskBrushSizeWrap" class="flex flex-wrap items-center gap-2 flex-1 min-w-44">
           <span class="text-xs text-base-content/60 shrink-0"
             >{{t 'lang.MASK_BRUSH_SIZE'}}</span
           >
@@ -34,15 +34,20 @@
             min="4"
             max="80"
             value="20"
-            class="range range-xs flex-1"
+            class="range range-xs flex-1 min-w-20"
           />
+          <div class="join shrink-0">
+            <button id="maskZoomOut" type="button" class="btn btn-xs join-item" title="Zoom out">&minus;</button>
+            <button id="maskZoomReset" type="button" class="btn btn-xs join-item" title="Reset zoom">100%</button>
+            <button id="maskZoomIn" type="button" class="btn btn-xs join-item" title="Zoom in">+</button>
+          </div>
         </div>
       </div>
-      <div class="overflow-auto rounded-box border border-base-300 bg-base-200 flex justify-center">
-        <div class="relative inline-block">
+      <div class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
+        <div id="maskCanvasWrap" class="relative block mx-auto" style="width: 100%;">
           <canvas
             id="maskEditorCanvas"
-            class="block max-w-full mx-auto cursor-crosshair"
+            class="block w-full h-auto cursor-crosshair"
             style="
               background-image:
                 linear-gradient(45deg, #cccccc 25%, transparent 25%),
