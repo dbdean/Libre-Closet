@@ -99,13 +99,32 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       updateHistoryBtns();
     };
 
-    const applyZoom = (z) => {
-      zoomLevel = Math.max(1, Math.min(5, z));
+    const applyZoom = (z, anchorClientX, anchorClientY) => {
+      const nextZoom = Math.max(1, Math.min(5, z));
+      if (nextZoom === zoomLevel && anchorClientX === undefined) return;
+
+      let fx = 0.5;
+      let fy = 0.5;
+      let vpX = 0;
+      let vpY = 0;
+      if (scrollWrap && canvasWrap && canvasWrap.offsetWidth > 0 && canvasWrap.offsetHeight > 0) {
+        const swRect = scrollWrap.getBoundingClientRect();
+        vpX = anchorClientX !== undefined ? anchorClientX - swRect.left : swRect.width / 2;
+        vpY = anchorClientY !== undefined ? anchorClientY - swRect.top : swRect.height / 2;
+        fx = (scrollWrap.scrollLeft + vpX) / canvasWrap.offsetWidth;
+        fy = (scrollWrap.scrollTop + vpY) / canvasWrap.offsetHeight;
+      }
+
+      zoomLevel = nextZoom;
       if (canvasWrap) {
         canvasWrap.style.width = `${Math.round(zoomLevel * 100)}%`;
       }
       if (zoomResetBtn) {
         zoomResetBtn.textContent = `${Math.round(zoomLevel * 100)}%`;
+      }
+      if (scrollWrap && canvasWrap) {
+        scrollWrap.scrollLeft = Math.max(0, fx * canvasWrap.offsetWidth - vpX);
+        scrollWrap.scrollTop = Math.max(0, fy * canvasWrap.offsetHeight - vpY);
       }
     };
 
@@ -609,10 +628,19 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const onWheel = (e) => {
       if (brushMode === 'crop') return;
       e.preventDefault();
-      const step = e.deltaY < 0 ? 0.25 : -0.25;
-      applyZoom(zoomLevel + step);
-      const pos = toCanvasPos(e.clientX, e.clientY);
-      drawBrushPreview(pos.x, pos.y, pos.r);
+      if (e.ctrlKey) {
+        const step = e.deltaY < 0 ? 0.25 : -0.25;
+        applyZoom(zoomLevel + step, e.clientX, e.clientY);
+        clearBrushPreview();
+      } else {
+        const min = Number(sizeInput.min || 4);
+        const max = Number(sizeInput.max || 80);
+        const delta = e.deltaY < 0 ? 4 : -4;
+        brushRadius = Math.max(min, Math.min(max, brushRadius + delta));
+        sizeInput.value = String(brushRadius);
+        const pos = toCanvasPos(e.clientX, e.clientY);
+        drawBrushPreview(pos.x, pos.y, pos.r);
+      }
     };
 
     zoomOutBtn?.addEventListener('click', onZoomOut);
