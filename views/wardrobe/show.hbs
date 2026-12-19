@@ -464,7 +464,12 @@
   >
     {{t 'lang.DELETE'}}
   </button>
-  {{/if}} {{>maskEditorModal showGarmentPhotoForm=canEdit}}
+  {{/if}}
+  {{#if garment.photo}}
+    {{>maskEditorModal showPhotoForm=canEdit hasPhoto=true captureMode="environment"}}
+  {{else}}
+    {{>maskEditorModal showPhotoForm=canEdit hasPhoto=false captureMode="environment"}}
+  {{/if}}
 </main>
 
 {{#if justCreated}}
