@@ -616,21 +616,24 @@ export class GarmentService {
     nobgPhoto: MultipartFile | undefined,
     userId?: number,
     requestingUserId?: number,
+    crop?: { x: number; y: number; size: number },
   ): Promise<void> {
     const garment = await this.findOne(id, requestingUserId, userId);
     if (!garment.photo?.fileName) return;
-    await this.streamNobgIfPresent(nobgPhoto, garment.photo.fileName);
+    await this.streamNobgIfPresent(nobgPhoto, garment.photo.fileName, crop);
   }
 
   private streamNobgIfPresent(
     nobgPhoto: MultipartFile | undefined,
     photoFileName: string,
+    crop?: { x: number; y: number; size: number },
   ): Promise<void> {
     if (!nobgPhoto) return Promise.resolve();
     const fileStream = nobgPhoto.file;
     return this.fileService.storeNobgVariantFromStream(
       fileStream,
       photoFileName,
+      crop,
     );
   }
 

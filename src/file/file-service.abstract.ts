@@ -7,6 +7,27 @@ import { File } from 'src/dal/entity/file.entity';
 import Stream, { Readable } from 'stream';
 import { FileServiceInterface } from './file-service.interface';
 
+export interface NormalizedSquareCrop {
+  x: number;
+  y: number;
+  size: number;
+}
+
+export function parseSquareCropParam(
+  raw: string | undefined,
+): NormalizedSquareCrop | undefined {
+  if (!raw) return undefined;
+  const parts = raw.split(',').map((v) => Number(v));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return undefined;
+  }
+  const [x, y, size] = parts;
+  if (x < 0 || y < 0 || x >= 1 || y >= 1 || size <= 0 || size > 1) {
+    return undefined;
+  }
+  return { x, y, size };
+}
+
 @Injectable()
 export abstract class FileService implements FileServiceInterface {
   public logger = new Logger(FileService.name);
@@ -63,6 +84,7 @@ export abstract class FileService implements FileServiceInterface {
   async storeNobgVariantFromStream(
     stream: Readable,
     originalFileName: string,
+    crop?: NormalizedSquareCrop,
   ): Promise<void> {
     const chunks: Buffer[] = [];
     for await (const chunk of stream) {
@@ -78,7 +100,9 @@ export abstract class FileService implements FileServiceInterface {
       .webp({ quality: 100 })
       .toBuffer();
 
-    const croppedBuffer = await this.cropToForegroundSquare(fullBuffer);
+    const croppedBuffer = crop
+      ? await this.cropToNormalizedSquare(fullBuffer, crop)
+      : await this.cropToForegroundSquare(fullBuffer);
 
     const nobgName = this.nobgFileName(originalFileName);
     const nobgFullName = this.nobgFullFileName(originalFileName);
@@ -87,6 +111,34 @@ export abstract class FileService implements FileServiceInterface {
       this.store(nobgFullName, Readable.from(fullBuffer)),
       this.store(nobgName, Readable.from(croppedBuffer)),
     ]);
+  }
+
+  private async cropToNormalizedSquare(
+    buffer: Buffer,
+    crop: NormalizedSquareCrop,
+  ): Promise<Buffer> {
+    try {
+      const meta = await sharp(buffer).metadata();
+      const width = meta.width ?? 0;
+      const height = meta.height ?? 0;
+      if (!width || !height) return buffer;
+
+      const left = Math.max(0, Math.min(width - 1, Math.round(crop.x * width)));
+      const top = Math.max(0, Math.min(height - 1, Math.round(crop.y * height)));
+      const desired = Math.round(crop.size * Math.min(width, height));
+      const side = Math.max(1, Math.min(width - left, height - top, desired));
+
+      return await sharp(buffer)
+        .extract({ left, top, width: side, height: side })
+        .resize(1080, 1080, {
+          fit: sharp.fit.inside,
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 100 })
+        .toBuffer();
+    } catch {
+      return buffer;
+    }
   }
 
   private async cropToForegroundSquare(buffer: Buffer): Promise<Buffer> {

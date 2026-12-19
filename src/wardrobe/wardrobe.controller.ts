@@ -27,6 +27,7 @@ import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { parseSquareCropParam } from '../file/file-service.abstract';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('wardrobe')
@@ -622,6 +623,7 @@ export class WardrobeController {
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @Query('ownerId') ownerId: string | undefined,
+    @Query('crop') cropParam: string | undefined,
   ) {
     const userId = this.userId(req);
     const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
@@ -637,6 +639,7 @@ export class WardrobeController {
       nobgPhoto,
       viewOwner ?? userId,
       userId,
+      parseSquareCropParam(cropParam),
     );
     const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
     reply.header('HX-Redirect', `/wardrobe/${id}${redirectSuffix}`);

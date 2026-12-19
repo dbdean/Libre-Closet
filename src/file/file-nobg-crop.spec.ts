@@ -76,4 +76,37 @@ describe('FileService foreground cropping', () => {
     expect(croppedMeta.width).toBe(66);
     expect(croppedMeta.height).toBe(66);
   });
+
+  it('applies manual square crop to nobg while preserving full uncropped mask', async () => {
+    const service = new TestFileService({ getOrThrow: jest.fn() } as any);
+
+    const fullSquare = await sharp({
+      create: {
+        width: 200,
+        height: 200,
+        channels: 4,
+        background: { r: 0, g: 128, b: 255, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    await service.storeNobgVariantFromStream(
+      Readable.from(fullSquare),
+      'manual.webp',
+      { x: 0.25, y: 0.1, size: 0.5 },
+    );
+
+    const fullMeta = await sharp(
+      service.stored.get('manual-nobg-full.webp')!,
+    ).metadata();
+    const croppedMeta = await sharp(
+      service.stored.get('manual-nobg.webp')!,
+    ).metadata();
+
+    expect(fullMeta.width).toBe(200);
+    expect(fullMeta.height).toBe(200);
+    expect(croppedMeta.width).toBe(100);
+    expect(croppedMeta.height).toBe(100);
+  });
 });
