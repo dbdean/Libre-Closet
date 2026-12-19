@@ -28,6 +28,7 @@ import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { parseSquareCropParam } from '../file/file-service.abstract';
+import { orderOutfitGarments } from './outfit-order.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('wardrobe')
@@ -601,7 +602,7 @@ export class WardrobeController {
         notes: o.notes ?? null,
         wornText,
         selfie: o.selfie ? { fileName: o.selfie.fileName } : null,
-        garments: o.garments.getItems().map((g: any) => ({
+        garments: orderOutfitGarments(o).map((g: any) => ({
           id: g.id,
           name: g.name,
           photo: g.photo ? { fileName: g.photo.fileName } : null,

@@ -22,6 +22,7 @@ import { OutfitService } from './outfit.service';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
 import { parseSquareCropParam } from '../file/file-service.abstract';
+import { orderOutfitGarments } from './outfit-order.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('outfits')
@@ -41,7 +42,10 @@ export class OutfitController {
   @Get()
   @Render('outfits/index')
   async index(@Req() req: FastifyRequest) {
-    const outfits = await this.outfitService.findAll(this.userId(req));
+    const outfits = (await this.outfitService.findAll(this.userId(req))).map(
+      (outfit) =>
+        Object.assign(outfit, { garments: orderOutfitGarments(outfit) }),
+    );
     return { outfits };
   }
 
@@ -131,7 +135,7 @@ export class OutfitController {
     @Req() req: FastifyRequest,
   ) {
     const outfit = await this.outfitService.findOne(id, this.userId(req));
-    const garments = outfit.garments.getItems();
+    const garments = orderOutfitGarments(outfit);
     return { outfit, garments };
   }
 
