@@ -18,7 +18,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { I18n, I18nContext } from 'nestjs-i18n';
 import { ConditionalAuthGuard } from '../auth/conditional-auth.guard';
 import { Payload } from '../auth/dto/payload.dto';
-import { OutfitService } from './outfit.service';
+import { OutfitService, type OutfitSort } from './outfit.service';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
 import { parseSquareCropParam } from '../file/file-service.abstract';
@@ -41,17 +41,21 @@ export class OutfitController {
 
   @Get()
   @Render('outfits/index')
-  async index(@Req() req: FastifyRequest) {
-    const outfits = (await this.outfitService.findAll(this.userId(req))).map(
-      (outfit) => ({
-        id: outfit.id,
-        name: outfit.name,
-        notes: outfit.notes,
-        selfie: outfit.selfie,
-        garments: orderOutfitGarments(outfit),
-      }),
-    );
-    return { outfits };
+  async index(
+    @Req() req: FastifyRequest,
+    @Query('sort') sort?: OutfitSort,
+  ) {
+    const outfits = (
+      await this.outfitService.findAll(this.userId(req), sort)
+    ).map((outfit) => ({
+      id: outfit.id,
+      name: outfit.name,
+      notes: outfit.notes,
+      selfie: outfit.selfie,
+      sortLabel: outfit.sortLabel,
+      garments: orderOutfitGarments(outfit),
+    }));
+    return { outfits, sort: sort || 'newest' };
   }
 
   @Get('new')
