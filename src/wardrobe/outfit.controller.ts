@@ -21,6 +21,7 @@ import { Payload } from '../auth/dto/payload.dto';
 import { OutfitService } from './outfit.service';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
+import { parseSquareCropParam } from '../file/file-service.abstract';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('outfits')
@@ -221,9 +222,15 @@ export class OutfitController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
+    @Query('crop') cropParam: string | undefined,
   ) {
     const nobgPhoto = await req.file();
-    await this.outfitService.updateSelfieNobg(id, nobgPhoto, this.userId(req));
+    await this.outfitService.updateSelfieNobg(
+      id,
+      nobgPhoto,
+      this.userId(req),
+      parseSquareCropParam(cropParam),
+    );
     reply.header('HX-Redirect', `/outfits/${id}`);
     return reply.send();
   }

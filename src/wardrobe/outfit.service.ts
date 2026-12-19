@@ -173,12 +173,14 @@ export class OutfitService {
     id: number,
     nobgPhoto: MultipartFile | undefined,
     userId?: number,
+    crop?: { x: number; y: number; size: number },
   ): Promise<void> {
     const outfit = await this.findOne(id, userId);
     if (!outfit.selfie?.fileName || !nobgPhoto) return;
     await this.fileService.storeNobgVariantFromStream(
       nobgPhoto.file,
       outfit.selfie.fileName,
+      crop,
     );
   }
 
