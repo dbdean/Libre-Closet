@@ -334,7 +334,7 @@
       try {
         if (urlSort && validValues.has(urlSort)) {
           localStorage.setItem(SORT_STORAGE_KEY, urlSort);
-        } else if (!params.has('sort')) {
+        } else if (!params.get('sort')) {
           const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
           if (savedSort && validValues.has(savedSort) && savedSort !== sortSelect.value) {
             sortSelect.value = savedSort;
@@ -425,5 +425,17 @@
         form.appendChild(input);
       });
     };
+
+    window.addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      try {
+        const curParams = new URLSearchParams(window.location.search);
+        const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
+        if (sortSelect && savedSort && !curParams.get('sort') && savedSort !== sortSelect.value) {
+          curParams.set('sort', savedSort);
+          window.location.replace(window.location.pathname + '?' + curParams.toString());
+        }
+      } catch (_) {}
+    });
   })();
 </script>
