@@ -1,11 +1,11 @@
 /**
- * Opens the mask editor dialog for manual background cleanup.
+ * Opens the mask editor dialog for manual background cleanup and square cropping.
  * @param {File} originalFile - The original (un-processed) image file.
- * @param {Blob} nobgBlob - The background-removed blob from @imgly/background-removal.
- * @returns {Promise<Blob>} Resolves with the final (possibly edited) blob.
+ * @param {Blob} nobgBlob - The full uncropped background-removed blob.
+ * @param {{ x: number, y: number, size: number } | null} [initialCrop] - Optional normalized crop.
+ * @returns {Promise<Blob>} Resolves with the full uncropped edited blob (with optional .cropRect).
  */
-
-export function openMaskEditor(originalFile, nobgBlob) {
+export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
   return new Promise((resolve) => {
     const dialog = document.getElementById('maskEditorDialog');
     const canvas = document.getElementById('maskEditorCanvas');
@@ -13,26 +13,41 @@ export function openMaskEditor(originalFile, nobgBlob) {
     const overlay = document.getElementById('maskCropOverlay');
     const overlayCtx = overlay ? overlay.getContext('2d') : null;
 
-    // Off-screen canvas holding the original image pixels for the restore brush.
-    const originalCanvas = new OffscreenCanvas(1, 1);
-    const origCtx = originalCanvas.getContext('2d');
+    // Full-resolution off-screen canvases (always uncropped).
+    const fullNobgCanvas = new OffscreenCanvas(1, 1);
+    const fullNobgCtx = fullNobgCanvas.getContext('2d');
+    const fullOrigCanvas = new OffscreenCanvas(1, 1);
+    const fullOrigCtx = fullOrigCanvas.getContext('2d');
 
     let brushMode = 'erase'; // 'erase' | 'restore' | 'crop'
     let brushRadius = 20;
     let painting = false;
-    let cropStart = null;
-    let cropRect = null; // { x, y, size } in canvas pixel coordinates
+    let imgWidth = 0;
+    let imgHeight = 0;
 
+    let appliedCrop = null; // { x, y, size } in full-image pixels
+    let cropRect = null; // { x, y, size } active box in crop mode
+    let cropAction = null; // 'draw' | 'move'
+    let cropStart = null;
+    let moveOffset = null;
+
+    const eraseBtn = document.getElementById('maskBrushErase');
+    const restoreBtn = document.getElementById('maskBrushRestore');
+    const cropBtn = document.getElementById('maskBrushCrop');
+    const sizeWrap = document.getElementById('maskBrushSizeWrap');
+    const sizeInput = document.getElementById('maskBrushSize');
+    const cropControls = document.getElementById('maskCropControls');
+    const applyCropBtn = document.getElementById('maskCropApply');
     const clearCropBtn = document.getElementById('maskCropClear');
 
     const drawCropOverlay = () => {
       if (!overlay || !overlayCtx) return;
       overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
-      if (!cropRect || cropRect.size < 4) {
-        clearCropBtn?.classList.add('hidden');
-        return;
-      }
-      clearCropBtn?.classList.remove('hidden');
+      const hasBox = brushMode === 'crop' && cropRect && cropRect.size >= 4;
+      applyCropBtn?.classList.toggle('hidden', !hasBox);
+      clearCropBtn?.classList.toggle('hidden', !(brushMode === 'crop' && (cropRect || appliedCrop)));
+      if (!hasBox) return;
+
       const { x, y, size } = cropRect;
       overlayCtx.save();
       overlayCtx.fillStyle = 'rgba(0, 0, 0, 0.55)';
@@ -57,36 +72,85 @@ export function openMaskEditor(originalFile, nobgBlob) {
       overlayCtx.restore();
     };
 
+    const syncCanvasView = () => {
+      if (!imgWidth || !imgHeight) return;
+      if (brushMode === 'crop') {
+        canvas.width = imgWidth;
+        canvas.height = imgHeight;
+        ctx.clearRect(0, 0, imgWidth, imgHeight);
+        ctx.drawImage(fullNobgCanvas, 0, 0);
+        if (overlay) {
+          overlay.width = imgWidth;
+          overlay.height = imgHeight;
+        }
+        if (!cropRect && appliedCrop) {
+          cropRect = { ...appliedCrop };
+        }
+        drawCropOverlay();
+      } else {
+        const view = appliedCrop ?? { x: 0, y: 0, size: imgWidth };
+        const viewW = appliedCrop ? appliedCrop.size : imgWidth;
+        const viewH = appliedCrop ? appliedCrop.size : imgHeight;
+        canvas.width = viewW;
+        canvas.height = viewH;
+        ctx.clearRect(0, 0, viewW, viewH);
+        ctx.drawImage(
+          fullNobgCanvas,
+          view.x,
+          view.y,
+          viewW,
+          viewH,
+          0,
+          0,
+          viewW,
+          viewH,
+        );
+        if (overlay && overlayCtx) {
+          overlay.width = viewW;
+          overlay.height = viewH;
+          overlayCtx.clearRect(0, 0, viewW, viewH);
+        }
+      }
+    };
+
     // --- Load both images ---
     const nobgUrl = URL.createObjectURL(nobgBlob);
     const origUrl = URL.createObjectURL(originalFile);
-
     const nobgImg = new Image();
     const origImg = new Image();
-
     let nobgReady = false;
     let origReady = false;
 
     const onBothReady = () => {
       if (!nobgReady || !origReady) return;
+      imgWidth = nobgImg.naturalWidth;
+      imgHeight = nobgImg.naturalHeight;
 
-      canvas.width = nobgImg.naturalWidth;
-      canvas.height = nobgImg.naturalHeight;
-      if (overlay) {
-        overlay.width = nobgImg.naturalWidth;
-        overlay.height = nobgImg.naturalHeight;
-        drawCropOverlay();
+      fullNobgCanvas.width = imgWidth;
+      fullNobgCanvas.height = imgHeight;
+      fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
+      fullNobgCtx.drawImage(nobgImg, 0, 0);
+
+      fullOrigCanvas.width = imgWidth;
+      fullOrigCanvas.height = imgHeight;
+      fullOrigCtx.clearRect(0, 0, imgWidth, imgHeight);
+      fullOrigCtx.drawImage(origImg, 0, 0, imgWidth, imgHeight);
+
+      if (
+        initialCrop &&
+        Number.isFinite(initialCrop.x) &&
+        Number.isFinite(initialCrop.y) &&
+        Number.isFinite(initialCrop.size) &&
+        initialCrop.size > 0
+      ) {
+        const size = Math.max(16, Math.round(initialCrop.size * Math.min(imgWidth, imgHeight)));
+        const x = Math.max(0, Math.min(imgWidth - size, Math.round(initialCrop.x * imgWidth)));
+        const y = Math.max(0, Math.min(imgHeight - size, Math.round(initialCrop.y * imgHeight)));
+        appliedCrop = { x, y, size };
+        cropRect = { x, y, size };
       }
-      originalCanvas.width = nobgImg.naturalWidth;
-      originalCanvas.height = nobgImg.naturalHeight;
 
-      // Draw original into off-screen canvas (for restore sampling).
-      origCtx.drawImage(origImg, 0, 0, originalCanvas.width, originalCanvas.height);
-
-      // Draw no-bg result onto the visible canvas.
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(nobgImg, 0, 0);
-
+      syncCanvasView();
       URL.revokeObjectURL(nobgUrl);
       URL.revokeObjectURL(origUrl);
     };
@@ -96,9 +160,7 @@ export function openMaskEditor(originalFile, nobgBlob) {
     nobgImg.src = nobgUrl;
     origImg.src = origUrl;
 
-    // --- Brush helpers ---
-
-    /** Convert a MouseEvent or Touch to canvas-space coordinates. */
+    // --- Coordinate & interaction helpers ---
     const toCanvasPos = (clientX, clientY) => {
       const rect = canvas.getBoundingClientRect();
       const scaleX = canvas.width / rect.width;
@@ -110,81 +172,113 @@ export function openMaskEditor(originalFile, nobgBlob) {
       };
     };
 
-    const updateCrop = (clientX, clientY) => {
-      if (!cropStart) return;
-      const pos = toCanvasPos(clientX, clientY);
-      const curX = Math.max(0, Math.min(canvas.width, pos.x));
-      const curY = Math.max(0, Math.min(canvas.height, pos.y));
-      const dx = curX - cropStart.x;
-      const dy = curY - cropStart.y;
-      const maxRight = dx >= 0 ? canvas.width - cropStart.x : cropStart.x;
-      const maxDown = dy >= 0 ? canvas.height - cropStart.y : cropStart.y;
-      const side = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), maxRight, maxDown);
-      const x = dx >= 0 ? cropStart.x : cropStart.x - side;
-      const y = dy >= 0 ? cropStart.y : cropStart.y - side;
-      cropRect = { x, y, size: side };
-      drawCropOverlay();
+    const isInsideCrop = (x, y) =>
+      cropRect &&
+      cropRect.size >= 4 &&
+      x >= cropRect.x &&
+      x <= cropRect.x + cropRect.size &&
+      y >= cropRect.y &&
+      y <= cropRect.y + cropRect.size;
+
+    const strokeMask = (targetCtx, x, y, r, origOffX, origOffY) => {
+      if (brushMode === 'erase') {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'destination-out';
+        targetCtx.beginPath();
+        targetCtx.arc(x, y, r, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+      } else {
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.arc(x, y, r, 0, Math.PI * 2);
+        targetCtx.clip();
+        targetCtx.globalCompositeOperation = 'source-over';
+        targetCtx.drawImage(fullOrigCanvas, origOffX, origOffY);
+        targetCtx.restore();
+      }
     };
 
-    const paint = (clientX, clientY) => {
+    const handlePointerDown = (clientX, clientY) => {
+      painting = true;
+      const pos = toCanvasPos(clientX, clientY);
       if (brushMode === 'crop') {
-        updateCrop(clientX, clientY);
+        const cx = Math.max(0, Math.min(imgWidth, pos.x));
+        const cy = Math.max(0, Math.min(imgHeight, pos.y));
+        if (isInsideCrop(cx, cy)) {
+          cropAction = 'move';
+          moveOffset = { dx: cx - cropRect.x, dy: cy - cropRect.y };
+        } else {
+          cropAction = 'draw';
+          cropStart = { x: cx, y: cy };
+          cropRect = { x: cx, y: cy, size: 0 };
+          drawCropOverlay();
+        }
         return;
       }
-      const { x, y, r } = toCanvasPos(clientX, clientY);
-
-      if (brushMode === 'erase') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else {
-        // Restore: copy a circular region from the original off-screen canvas.
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(originalCanvas, 0, 0);
-        ctx.restore();
-      }
+      const offX = appliedCrop ? appliedCrop.x : 0;
+      const offY = appliedCrop ? appliedCrop.y : 0;
+      strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
+      strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
     };
 
-    // --- Mouse events ---
-    const onMouseDown = (e) => {
-      painting = true;
+    const handlePointerMove = (clientX, clientY) => {
+      const pos = toCanvasPos(clientX, clientY);
+      if (!painting) {
+        if (brushMode === 'crop') {
+          canvas.style.cursor = isInsideCrop(pos.x, pos.y) ? 'move' : 'crosshair';
+        } else {
+          canvas.style.cursor = 'crosshair';
+        }
+        return;
+      }
       if (brushMode === 'crop') {
-        const pos = toCanvasPos(e.clientX, e.clientY);
-        cropStart = {
-          x: Math.max(0, Math.min(canvas.width, pos.x)),
-          y: Math.max(0, Math.min(canvas.height, pos.y)),
-        };
+        const cx = Math.max(0, Math.min(imgWidth, pos.x));
+        const cy = Math.max(0, Math.min(imgHeight, pos.y));
+        if (cropAction === 'move' && cropRect && moveOffset) {
+          cropRect.x = Math.max(0, Math.min(imgWidth - cropRect.size, cx - moveOffset.dx));
+          cropRect.y = Math.max(0, Math.min(imgHeight - cropRect.size, cy - moveOffset.dy));
+          drawCropOverlay();
+        } else if (cropAction === 'draw' && cropStart) {
+          const dx = cx - cropStart.x;
+          const dy = cy - cropStart.y;
+          const maxX = dx >= 0 ? imgWidth - cropStart.x : cropStart.x;
+          const maxY = dy >= 0 ? imgHeight - cropStart.y : cropStart.y;
+          const side = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), maxX, maxY);
+          cropRect = {
+            x: dx >= 0 ? cropStart.x : cropStart.x - side,
+            y: dy >= 0 ? cropStart.y : cropStart.y - side,
+            size: side,
+          };
+          drawCropOverlay();
+        }
+        return;
       }
-      paint(e.clientX, e.clientY);
+      const offX = appliedCrop ? appliedCrop.x : 0;
+      const offY = appliedCrop ? appliedCrop.y : 0;
+      strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
+      strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
     };
-    const onMouseMove = (e) => { if (painting) paint(e.clientX, e.clientY); };
-    const onMouseUp = () => { painting = false; cropStart = null; };
 
-    // --- Touch events ---
+    const handlePointerUp = () => {
+      painting = false;
+      cropAction = null;
+      cropStart = null;
+      moveOffset = null;
+    };
+
+    const onMouseDown = (e) => handlePointerDown(e.clientX, e.clientY);
+    const onMouseMove = (e) => handlePointerMove(e.clientX, e.clientY);
+    const onMouseUp = () => handlePointerUp();
     const onTouchStart = (e) => {
       e.preventDefault();
-      painting = true;
-      if (brushMode === 'crop') {
-        const pos = toCanvasPos(e.touches[0].clientX, e.touches[0].clientY);
-        cropStart = {
-          x: Math.max(0, Math.min(canvas.width, pos.x)),
-          y: Math.max(0, Math.min(canvas.height, pos.y)),
-        };
-      }
-      paint(e.touches[0].clientX, e.touches[0].clientY);
+      handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
     };
     const onTouchMove = (e) => {
       e.preventDefault();
-      if (painting) paint(e.touches[0].clientX, e.touches[0].clientY);
+      handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
     };
-    const onTouchEnd = () => { painting = false; cropStart = null; };
+    const onTouchEnd = () => handlePointerUp();
 
     canvas.addEventListener('mousedown', onMouseDown);
     canvas.addEventListener('mousemove', onMouseMove);
@@ -193,23 +287,41 @@ export function openMaskEditor(originalFile, nobgBlob) {
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchend', onTouchEnd);
 
-    // --- Brush mode toggle ---
-    const eraseBtn = document.getElementById('maskBrushErase');
-    const restoreBtn = document.getElementById('maskBrushRestore');
-    const cropBtn = document.getElementById('maskBrushCrop');
-    const sizeInput = document.getElementById('maskBrushSize');
-
+    // --- Exclusive modal mode switching ---
     const setMode = (mode) => {
       brushMode = mode;
-      eraseBtn.classList.toggle('btn-active', mode === 'erase');
-      restoreBtn.classList.toggle('btn-active', mode === 'restore');
-      cropBtn?.classList.toggle('btn-active', mode === 'crop');
+      const btns = [
+        [eraseBtn, 'erase'],
+        [restoreBtn, 'restore'],
+        [cropBtn, 'crop'],
+      ];
+      for (const [btn, m] of btns) {
+        if (!btn) continue;
+        btn.classList.toggle('btn-primary', mode === m);
+        btn.classList.toggle('btn-ghost', mode !== m);
+      }
+      sizeWrap?.classList.toggle('hidden', mode === 'crop');
+      cropControls?.classList.toggle('hidden', mode !== 'crop');
+      canvas.style.cursor = 'crosshair';
+      syncCanvasView();
     };
+
     const onEraseClick = () => setMode('erase');
     const onRestoreClick = () => setMode('restore');
     const onCropClick = () => setMode('crop');
+    const onApplyCrop = () => {
+      if (cropRect && cropRect.size >= 16) {
+        appliedCrop = {
+          x: Math.round(cropRect.x),
+          y: Math.round(cropRect.y),
+          size: Math.round(cropRect.size),
+        };
+      }
+      setMode('erase');
+    };
     const onClearCrop = () => {
       cropRect = null;
+      appliedCrop = null;
       drawCropOverlay();
     };
     const onSizeChange = () => {
@@ -219,10 +331,10 @@ export function openMaskEditor(originalFile, nobgBlob) {
     eraseBtn.addEventListener('click', onEraseClick);
     restoreBtn.addEventListener('click', onRestoreClick);
     cropBtn?.addEventListener('click', onCropClick);
+    applyCropBtn?.addEventListener('click', onApplyCrop);
     clearCropBtn?.addEventListener('click', onClearCrop);
     sizeInput.addEventListener('input', onSizeChange);
 
-    // Set initial UI state.
     brushRadius = Number(sizeInput.value);
     setMode('erase');
 
@@ -240,6 +352,7 @@ export function openMaskEditor(originalFile, nobgBlob) {
       eraseBtn.removeEventListener('click', onEraseClick);
       restoreBtn.removeEventListener('click', onRestoreClick);
       cropBtn?.removeEventListener('click', onCropClick);
+      applyCropBtn?.removeEventListener('click', onApplyCrop);
       clearCropBtn?.removeEventListener('click', onClearCrop);
       sizeInput.removeEventListener('input', onSizeChange);
       acceptBtn.removeEventListener('click', onAccept);
@@ -247,25 +360,29 @@ export function openMaskEditor(originalFile, nobgBlob) {
       if (overlay && overlayCtx) {
         overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
       }
-      clearCropBtn?.classList.add('hidden');
       dialog.close();
     };
 
-    const onAccept = () => {
+    const onAccept = async () => {
+      const finalCrop =
+        brushMode === 'crop' && cropRect && cropRect.size >= 16
+          ? cropRect
+          : appliedCrop;
       const normalizedCrop =
-        cropRect && cropRect.size >= 16 && canvas.width > 0 && canvas.height > 0
+        finalCrop && finalCrop.size >= 16 && imgWidth > 0 && imgHeight > 0
           ? {
-              x: cropRect.x / canvas.width,
-              y: cropRect.y / canvas.height,
-              size: cropRect.size / Math.min(canvas.width, canvas.height),
+              x: finalCrop.x / imgWidth,
+              y: finalCrop.y / imgHeight,
+              size: finalCrop.size / Math.min(imgWidth, imgHeight),
             }
           : null;
       cleanup();
-      canvas.toBlob((blob) => {
-        const out = blob ?? nobgBlob;
-        if (normalizedCrop && out) out.cropRect = normalizedCrop;
-        resolve(out);
-      }, 'image/webp', 0.92);
+      const out = await fullNobgCanvas.convertToBlob({
+        type: 'image/webp',
+        quality: 0.92,
+      });
+      if (normalizedCrop && out) out.cropRect = normalizedCrop;
+      resolve(out ?? nobgBlob);
     };
 
     const onSkip = () => {
