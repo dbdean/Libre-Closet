@@ -37,9 +37,25 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const cropBtn = document.getElementById('maskBrushCrop');
     const sizeWrap = document.getElementById('maskBrushSizeWrap');
     const sizeInput = document.getElementById('maskBrushSize');
+    const canvasWrap = document.getElementById('maskCanvasWrap');
+    const zoomOutBtn = document.getElementById('maskZoomOut');
+    const zoomResetBtn = document.getElementById('maskZoomReset');
+    const zoomInBtn = document.getElementById('maskZoomIn');
     const cropControls = document.getElementById('maskCropControls');
     const applyCropBtn = document.getElementById('maskCropApply');
     const clearCropBtn = document.getElementById('maskCropClear');
+
+    let zoomLevel = 1;
+
+    const applyZoom = (z) => {
+      zoomLevel = Math.max(1, Math.min(5, z));
+      if (canvasWrap) {
+        canvasWrap.style.width = `${Math.round(zoomLevel * 100)}%`;
+      }
+      if (zoomResetBtn) {
+        zoomResetBtn.textContent = `${Math.round(zoomLevel * 100)}%`;
+      }
+    };
 
     const drawCropOverlay = () => {
       if (!overlay || !overlayCtx) return;
@@ -287,6 +303,52 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       }
     };
 
+    const drawBrushPreview = (x, y, r) => {
+      if (!overlay || !overlayCtx || brushMode === 'crop') return;
+      overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+      const offX = appliedCrop ? appliedCrop.x : 0;
+      const offY = appliedCrop ? appliedCrop.y : 0;
+
+      overlayCtx.save();
+      overlayCtx.beginPath();
+      overlayCtx.arc(x, y, r, 0, Math.PI * 2);
+      overlayCtx.clip();
+
+      if (brushMode === 'restore') {
+        overlayCtx.drawImage(fullOrigCanvas, -offX, -offY);
+      } else {
+        // Erase preview: subtle checkerboard tint showing area to be erased
+        overlayCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        overlayCtx.fillRect(x - r, y - r, r * 2, r * 2);
+        const step = Math.max(8, overlay.width / 40);
+        overlayCtx.fillStyle = 'rgba(180, 180, 180, 0.45)';
+        const startX = Math.floor((x - r) / step) * step;
+        const startY = Math.floor((y - r) / step) * step;
+        for (let cy = startY; cy < y + r; cy += step) {
+          for (let cx = startX; cx < x + r; cx += step) {
+            if (((Math.round(cx / step) + Math.round(cy / step)) & 1) === 0) {
+              overlayCtx.fillRect(cx, cy, step, step);
+            }
+          }
+        }
+      }
+      overlayCtx.restore();
+
+      overlayCtx.save();
+      overlayCtx.beginPath();
+      overlayCtx.arc(x, y, r, 0, Math.PI * 2);
+      overlayCtx.strokeStyle = brushMode === 'erase' ? '#ef4444' : '#22c55e';
+      overlayCtx.lineWidth = Math.max(1.5, overlay.width / 350);
+      overlayCtx.stroke();
+      overlayCtx.restore();
+    };
+
+    const clearBrushPreview = () => {
+      if (overlay && overlayCtx && brushMode !== 'crop') {
+        overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+      }
+    };
+
     const handlePointerDown = (clientX, clientY) => {
       painting = true;
       const pos = toCanvasPos(clientX, clientY);
@@ -312,6 +374,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       const offY = appliedCrop ? appliedCrop.y : 0;
       strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
       strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
+      drawBrushPreview(pos.x, pos.y, pos.r);
     };
 
     const handlePointerMove = (clientX, clientY) => {
@@ -321,6 +384,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
           canvas.style.cursor = cursorForHit(hitTestCrop(pos.x, pos.y));
         } else {
           canvas.style.cursor = 'crosshair';
+          drawBrushPreview(pos.x, pos.y, pos.r);
         }
         return;
       }
@@ -353,6 +417,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       const offY = appliedCrop ? appliedCrop.y : 0;
       strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
       strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
+      drawBrushPreview(pos.x, pos.y, pos.r);
     };
 
     const handlePointerUp = () => {
@@ -365,6 +430,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
 
     const onMouseDown = (e) => handlePointerDown(e.clientX, e.clientY);
     const onMouseMove = (e) => handlePointerMove(e.clientX, e.clientY);
+    const onMouseLeave = () => clearBrushPreview();
     const onMouseUp = () => handlePointerUp();
     const onTouchStart = (e) => {
       e.preventDefault();
@@ -374,10 +440,14 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       e.preventDefault();
       handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
     };
-    const onTouchEnd = () => handlePointerUp();
+    const onTouchEnd = () => {
+      handlePointerUp();
+      clearBrushPreview();
+    };
 
     canvas.addEventListener('mousedown', onMouseDown);
     canvas.addEventListener('mousemove', onMouseMove);
+    canvas.addEventListener('mouseleave', onMouseLeave);
     window.addEventListener('mouseup', onMouseUp);
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -398,9 +468,18 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       }
       sizeWrap?.classList.toggle('hidden', mode === 'crop');
       cropControls?.classList.toggle('hidden', mode !== 'crop');
+      if (mode === 'crop') applyZoom(1);
       canvas.style.cursor = 'crosshair';
       syncCanvasView();
     };
+
+    const onZoomOut = () => applyZoom(zoomLevel - 0.5);
+    const onZoomIn = () => applyZoom(zoomLevel + 0.5);
+    const onZoomReset = () => applyZoom(1);
+
+    zoomOutBtn?.addEventListener('click', onZoomOut);
+    zoomInBtn?.addEventListener('click', onZoomIn);
+    zoomResetBtn?.addEventListener('click', onZoomReset);
 
     const onEraseClick = () => setMode('erase');
     const onRestoreClick = () => setMode('restore');
@@ -432,6 +511,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     sizeInput.addEventListener('input', onSizeChange);
 
     brushRadius = Number(sizeInput.value);
+    applyZoom(1);
     setMode('erase');
 
     // --- Accept / Skip ---
@@ -441,6 +521,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const cleanup = () => {
       canvas.removeEventListener('mousedown', onMouseDown);
       canvas.removeEventListener('mousemove', onMouseMove);
+      canvas.removeEventListener('mouseleave', onMouseLeave);
       window.removeEventListener('mouseup', onMouseUp);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
@@ -450,6 +531,9 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       cropBtn?.removeEventListener('click', onCropClick);
       applyCropBtn?.removeEventListener('click', onApplyCrop);
       clearCropBtn?.removeEventListener('click', onClearCrop);
+      zoomOutBtn?.removeEventListener('click', onZoomOut);
+      zoomInBtn?.removeEventListener('click', onZoomIn);
+      zoomResetBtn?.removeEventListener('click', onZoomReset);
       sizeInput.removeEventListener('input', onSizeChange);
       acceptBtn.removeEventListener('click', onAccept);
       skipBtn.removeEventListener('click', onSkip);
@@ -457,6 +541,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
         overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
       }
       applyCropBtn?.classList.add('hidden');
+      applyZoom(1);
       dialog.close();
     };
 
