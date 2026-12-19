@@ -112,6 +112,7 @@ export class CalendarService {
       date: dto.date,
       outfit,
       notes: dto.notes,
+      ...(dto.worn ? { wornAt: dto.date } : {}),
     });
 
     if (userId != null) {
@@ -551,6 +552,90 @@ export class CalendarService {
       if (entry.owner != null) throw new ForbiddenException();
     }
     return entry;
+  }
+
+  /**
+   * Returns all calendar entries (worn and planned) for a single outfit,
+   * ordered most-recent first.
+   */
+  async getEntriesForOutfit(
+    outfitId: number,
+    userId?: number,
+  ): Promise<
+    {
+      id: number;
+      dateParam: string;
+      displayDate: string;
+      isWorn: boolean;
+    }[]
+  > {
+    const ownerFilter =
+      userId != null ? { owner: { id: userId } } : { owner: null };
+    const entries = await this.calendarRepository.find(
+      { ...ownerFilter, outfit: { id: outfitId } },
+      { orderBy: { date: 'DESC', id: 'DESC' } },
+    );
+
+    return entries.map((entry) => {
+      const displayTarget = entry.wornAt ?? entry.date;
+      return {
+        id: entry.id,
+        dateParam: this.toWeekParam(entry.date),
+        displayDate: this.formatShortDateUTC(displayTarget),
+        isWorn: entry.wornAt != null,
+      };
+    });
+  }
+
+  /**
+   * Returns a map from outfit ID to its worn dates (most recent first)
+   * for the given outfit IDs.
+   */
+  async getWornDatesByOutfitIds(
+    outfitIds: number[],
+    userId?: number,
+  ): Promise<Map<number, { dateParam: string; formattedDate: string }[]>> {
+    const result = new Map<
+      number,
+      { dateParam: string; formattedDate: string }[]
+    >();
+    if (!outfitIds.length) return result;
+
+    const ownerFilter =
+      userId != null ? { owner: { id: userId } } : { owner: null };
+    const entries = await this.calendarRepository.find(
+      {
+        ...ownerFilter,
+        outfit: { id: { $in: outfitIds } },
+        wornAt: { $ne: null },
+      },
+      { orderBy: { wornAt: 'DESC', id: 'DESC' } },
+    );
+
+    for (const entry of entries) {
+      if (!entry.wornAt) continue;
+      const outfitId = entry.outfit.id;
+      const item = {
+        dateParam: this.toWeekParam(entry.date),
+        formattedDate: this.formatShortDateUTC(entry.wornAt),
+      };
+      const list = result.get(outfitId);
+      if (list) {
+        list.push(item);
+      } else {
+        result.set(outfitId, [item]);
+      }
+    }
+    return result;
+  }
+
+  private formatShortDateUTC(date: Date): string {
+    return date.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   }
 }
 

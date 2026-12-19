@@ -85,10 +85,27 @@ export class CalendarController {
     return reply.viewPartial('calendar/weather_modal', viewModel);
   }
 
+  /** Allow only relative same-origin paths (prevent open redirects). */
+  private safeReturnTo(returnTo?: string): string | null {
+    if (!returnTo || !/^\/(?!\/)/.test(returnTo)) return null;
+    return returnTo;
+  }
+
+  private parseBool(value?: string | boolean): boolean {
+    return value === true || value === 'true' || value === 'on' || value === '1';
+  }
+
   @Post()
   async create(
     @Body()
-    body: { date: string; outfitId: string; notes?: string; week?: string },
+    body: {
+      date: string;
+      outfitId: string;
+      notes?: string;
+      week?: string;
+      worn?: string | boolean;
+      returnTo?: string;
+    },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
@@ -97,40 +114,59 @@ export class CalendarController {
         date: new Date(body.date),
         outfitId: Number(body.outfitId),
         notes: body.notes,
+        worn: this.parseBool(body.worn),
       },
       this.userId(req),
     );
+    const safeReturn = this.safeReturnTo(body.returnTo);
     if (req.headers['hx-request'] === 'true') {
+      if (safeReturn) {
+        reply.header('HX-Redirect', safeReturn);
+        return reply.send();
+      }
       return reply.status(204).send();
     }
-    return reply.redirect(`/calendar?week=${body.week ?? body.date}`, 302);
+    return reply.redirect(
+      safeReturn ?? `/calendar?week=${body.week ?? body.date}`,
+      302,
+    );
   }
 
   @Post(':id/delete')
   @HttpCode(200)
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { week?: string },
+    @Body() body: { week?: string; returnTo?: string },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
     await this.calendarService.remove(id, this.userId(req));
-    reply.header('HX-Redirect', `/calendar?week=${body.week ?? ''}`);
-    return reply.send();
+    const target =
+      this.safeReturnTo(body.returnTo) ?? `/calendar?week=${body.week ?? ''}`;
+    if (req.headers['hx-request'] === 'true') {
+      reply.header('HX-Redirect', target);
+      return reply.send();
+    }
+    return reply.redirect(target, 303);
   }
 
   @Post(':id/worn')
   async toggleWorn(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { week?: string },
+    @Body() body: { week?: string; returnTo?: string },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @I18n() i18n: I18nContext,
   ) {
     const entry = await this.calendarService.toggleWorn(id, this.userId(req));
     const week = body.week ?? '';
+    const safeReturn = this.safeReturnTo(body.returnTo);
 
     if (req.headers['hx-request']) {
+      if (safeReturn) {
+        reply.header('HX-Redirect', safeReturn);
+        return reply.send();
+      }
       const isWorn = !!entry.wornAt;
       const btnClass = isWorn
         ? 'bg-success text-success-content'
@@ -147,6 +183,6 @@ export class CalendarController {
     }
 
     // Non-HTMX fallback: full redirect
-    return reply.redirect(`/calendar?week=${week}`, 303);
+    return reply.redirect(safeReturn ?? `/calendar?week=${week}`, 303);
   }
 }

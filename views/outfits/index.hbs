@@ -49,6 +49,10 @@
                     required
                     onblur="this.closest('form').querySelector('[type=submit]').focus()"
                   />
+                  <label class="label cursor-pointer justify-start gap-2 py-0">
+                    <input type="checkbox" name="worn" value="true" checked class="checkbox checkbox-xs checkbox-primary" />
+                    <span class="label-text text-xs">{{t 'lang.CALENDAR_MARK_WORN'}}</span>
+                  </label>
                   <button type="submit" class="btn btn-primary btn-sm w-full">{{t 'lang.SAVE'}}</button>
                 </form>
               </div>
@@ -57,6 +61,23 @@
         </div>
         {{#if this.notes}}
         <p class="text-xs text-base-content/60 line-clamp-2">{{this.notes}}</p>
+        {{/if}}
+        {{#if this.wornDays.length}}
+        <div class="flex flex-wrap items-center gap-1" onclick="event.stopPropagation();">
+          <span class="text-[11px] text-base-content/60">{{t 'lang.CALENDAR_WORN'}}:</span>
+          {{#each this.wornDays}}
+          <a
+            href="/calendar?week={{this.dateParam}}"
+            class="badge badge-outline badge-xs hover:badge-primary no-underline"
+          >{{this.formattedDate}}</a>
+          {{/each}}
+          {{#if this.extraWornDaysCount}}
+          <a
+            href="/outfits/{{this.id}}"
+            class="text-[11px] text-base-content/60 hover:underline"
+          >+{{this.extraWornDaysCount}}</a>
+          {{/if}}
+        </div>
         {{/if}}
         <a href="/outfits/{{this.id}}" class="flex flex-wrap gap-1 mt-1">
           {{#each this.garments}} {{#if this.photo}}
