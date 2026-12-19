@@ -183,6 +183,11 @@ export const wireUpPhotoInput = async () => {
       const dt = new DataTransfer();
       dt.items.add(new File([blob], 'nobg.webp', { type: 'image/webp' }));
       nobgInput.files = dt.files;
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.click();
+      }
     } catch (err) {
       // Processing failed — clear any partial result and let server fallback run
       console.warn(
