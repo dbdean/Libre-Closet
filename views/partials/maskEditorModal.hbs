@@ -19,10 +19,15 @@
             Crop
           </button>
         </div>
-        <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
-          Reset crop
-        </button>
-        <div class="flex items-center gap-2 flex-1 min-w-32">
+        <div id="maskCropControls" class="hidden flex items-center gap-2">
+          <button id="maskCropApply" type="button" class="btn btn-primary btn-xs hidden">
+            Apply crop
+          </button>
+          <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
+            Reset crop
+          </button>
+        </div>
+        <div id="maskBrushSizeWrap" class="flex items-center gap-2 flex-1 min-w-32">
           <span class="text-xs text-base-content/60 shrink-0"
             >{{t 'lang.MASK_BRUSH_SIZE'}}</span
           >

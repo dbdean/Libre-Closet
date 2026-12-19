@@ -200,19 +200,24 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     try {
-      const [origResp, nobgResp] = await Promise.all([
+      const [origResp, nobgResp, cropResp] = await Promise.all([
         fetch(`/file/${fileName}`),
         fetch(`/file/nobg-full/${fileName}`),
+        fetch(`/file/crop/${fileName}`).catch(() => null),
       ]);
       const origBlob = await origResp.blob();
       const nobgBlob = await nobgResp.blob();
+      let initialCrop = null;
+      if (cropResp?.ok) {
+        initialCrop = await cropResp.json().catch(() => null);
+      }
 
       // Square-pad the original to match the layout used during initial upload,
       // so the restore brush samples from the correct pixel positions.
       const squaredBlob = await squarePadBlob(origBlob);
       const squaredFile = new File([squaredBlob], fileName, { type: 'image/png' });
 
-      const editedBlob = await openMaskEditor(squaredFile, nobgBlob);
+      const editedBlob = await openMaskEditor(squaredFile, nobgBlob, initialCrop);
 
       // openMaskEditor resolves with the exact nobgBlob reference on Skip.
       if (editedBlob === nobgBlob) return;

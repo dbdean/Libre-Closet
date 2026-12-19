@@ -89,6 +89,20 @@ export class FileController {
     return this.sendNobgStream(stream, `/file/nobg/${fileName}`, reply);
   }
 
+  @Get('crop/:fileName')
+  @Header('content-type', 'application/json')
+  async getCrop(
+    @Param('fileName') fileName: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const stream = await this.fileService.getCropVariant(fileName);
+    reply.header('Cache-Control', 'no-store');
+    if (!stream) {
+      return reply.send(null);
+    }
+    return reply.send(stream);
+  }
+
   private sendNobgStream(
     stream: NodeJS.ReadableStream | null,
     fallbackUrl: string,
