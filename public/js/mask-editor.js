@@ -10,6 +10,8 @@ export function openMaskEditor(originalFile, nobgBlob) {
     const dialog = document.getElementById('maskEditorDialog');
     const canvas = document.getElementById('maskEditorCanvas');
     const ctx = canvas.getContext('2d');
+    const loupe = document.getElementById('maskTouchLoupe');
+    const loupeCtx = loupe ? loupe.getContext('2d') : null;
 
     // Off-screen canvas holding the original image pixels for the restore brush.
     const originalCanvas = new OffscreenCanvas(1, 1);
@@ -18,6 +20,7 @@ export function openMaskEditor(originalFile, nobgBlob) {
     let brushMode = 'erase'; // 'erase' | 'restore'
     let brushRadius = 20;
     let painting = false;
+    let lastPaintPos = null;
 
     // --- Load both images ---
     const nobgUrl = URL.createObjectURL(nobgBlob);
@@ -67,9 +70,7 @@ export function openMaskEditor(originalFile, nobgBlob) {
       };
     };
 
-    const paint = (clientX, clientY) => {
-      const { x, y, r } = toCanvasPos(clientX, clientY);
-
+    const strokeAt = (x, y, r) => {
       if (brushMode === 'erase') {
         ctx.save();
         ctx.globalCompositeOperation = 'destination-out';
@@ -89,22 +90,114 @@ export function openMaskEditor(originalFile, nobgBlob) {
       }
     };
 
+    const paint = (clientX, clientY) => {
+      const { x, y, r } = toCanvasPos(clientX, clientY);
+      if (lastPaintPos) {
+        const dx = x - lastPaintPos.x;
+        const dy = y - lastPaintPos.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(1, r * 0.35);
+        const steps = Math.ceil(dist / step);
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          strokeAt(lastPaintPos.x + dx * t, lastPaintPos.y + dy * t, r);
+        }
+      } else {
+        strokeAt(x, y, r);
+      }
+      lastPaintPos = { x, y };
+    };
+
+    const LOUPE_CSS_SIZE = 112;
+    const LOUPE_ZOOM = 2.5;
+    const hideTouchLoupe = () => {
+      loupe?.classList.add('hidden');
+    };
+
+    const drawTouchLoupe = (clientX, clientY) => {
+      if (!loupe || !loupeCtx) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || canvas.width <= 0) return;
+
+      const left = Math.max(8, Math.min(window.innerWidth - LOUPE_CSS_SIZE - 8, clientX - LOUPE_CSS_SIZE / 2));
+      let top = clientY - LOUPE_CSS_SIZE - 34;
+      if (top < 8) {
+        top = Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY + 44);
+      }
+      loupe.style.left = `${Math.round(left)}px`;
+      loupe.style.top = `${Math.round(top)}px`;
+      loupe.classList.remove('hidden');
+
+      const w = loupe.width;
+      const h = loupe.height;
+      const dprScale = w / LOUPE_CSS_SIZE;
+      const pos = toCanvasPos(clientX, clientY);
+      const scale = LOUPE_ZOOM * dprScale * (rect.width / canvas.width);
+
+      const cell = 8 * dprScale;
+      loupeCtx.fillStyle = '#ffffff';
+      loupeCtx.fillRect(0, 0, w, h);
+      loupeCtx.fillStyle = '#cccccc';
+      for (let row = 0; row * cell < h; row++) {
+        for (let col = 0; col * cell < w; col++) {
+          if (((col + row) & 1) === 0) {
+            loupeCtx.fillRect(col * cell, row * cell, cell, cell);
+          }
+        }
+      }
+
+      loupeCtx.save();
+      loupeCtx.translate(w / 2, h / 2);
+      loupeCtx.scale(scale, scale);
+      loupeCtx.translate(-pos.x, -pos.y);
+      loupeCtx.drawImage(canvas, 0, 0);
+      loupeCtx.restore();
+
+      loupeCtx.save();
+      loupeCtx.beginPath();
+      loupeCtx.arc(w / 2, h / 2, pos.r * scale, 0, Math.PI * 2);
+      loupeCtx.strokeStyle = brushMode === 'erase' ? '#ef4444' : '#22c55e';
+      loupeCtx.lineWidth = 2 * dprScale;
+      loupeCtx.stroke();
+
+      loupeCtx.beginPath();
+      loupeCtx.arc(w / 2, h / 2, 1.5 * dprScale, 0, Math.PI * 2);
+      loupeCtx.fillStyle = brushMode === 'erase' ? '#ef4444' : '#22c55e';
+      loupeCtx.fill();
+      loupeCtx.restore();
+    };
+
     // --- Mouse events ---
-    const onMouseDown = (e) => { painting = true; paint(e.clientX, e.clientY); };
+    const onMouseDown = (e) => { painting = true; lastPaintPos = null; paint(e.clientX, e.clientY); };
     const onMouseMove = (e) => { if (painting) paint(e.clientX, e.clientY); };
-    const onMouseUp = () => { painting = false; };
+    const onMouseUp = () => { painting = false; lastPaintPos = null; };
 
     // --- Touch events ---
     const onTouchStart = (e) => {
       e.preventDefault();
-      painting = true;
-      paint(e.touches[0].clientX, e.touches[0].clientY);
+      if (e.touches.length === 1) {
+        painting = true;
+        lastPaintPos = null;
+        paint(e.touches[0].clientX, e.touches[0].clientY);
+        drawTouchLoupe(e.touches[0].clientX, e.touches[0].clientY);
+      } else {
+        painting = false;
+        lastPaintPos = null;
+        hideTouchLoupe();
+      }
     };
     const onTouchMove = (e) => {
       e.preventDefault();
-      if (painting) paint(e.touches[0].clientX, e.touches[0].clientY);
+      if (painting && e.touches.length === 1) {
+        paint(e.touches[0].clientX, e.touches[0].clientY);
+        drawTouchLoupe(e.touches[0].clientX, e.touches[0].clientY);
+      }
     };
-    const onTouchEnd = () => { painting = false; };
+    const onTouchEnd = () => {
+      painting = false;
+      lastPaintPos = null;
+      hideTouchLoupe();
+    };
 
     canvas.addEventListener('mousedown', onMouseDown);
     canvas.addEventListener('mousemove', onMouseMove);
@@ -112,6 +205,7 @@ export function openMaskEditor(originalFile, nobgBlob) {
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchend', onTouchEnd);
+    canvas.addEventListener('touchcancel', onTouchEnd);
 
     // --- Brush mode toggle ---
     const eraseBtn = document.getElementById('maskBrushErase');
@@ -152,6 +246,8 @@ export function openMaskEditor(originalFile, nobgBlob) {
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
+      hideTouchLoupe();
       eraseBtn.removeEventListener('click', onEraseClick);
       restoreBtn.removeEventListener('click', onRestoreClick);
       sizeInput.removeEventListener('input', onSizeChange);
