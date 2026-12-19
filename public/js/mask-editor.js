@@ -3,9 +3,15 @@
  * @param {File} originalFile - The original (un-processed) image file.
  * @param {Blob} nobgBlob - The full uncropped background-removed blob.
  * @param {{ x: number, y: number, size: number } | null} [initialCrop] - Optional normalized crop.
+ * @param {((blob: Blob) => Promise<Blob>) | null} [onAutoRemoveBg] - Optional background removal callback.
  * @returns {Promise<Blob>} Resolves with the full uncropped edited blob (with optional .cropRect).
  */
-export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
+export function openMaskEditor(
+  originalFile,
+  nobgBlob,
+  initialCrop = null,
+  onAutoRemoveBg = null,
+) {
   return new Promise((resolve) => {
     const dialog = document.getElementById('maskEditorDialog');
     const canvas = document.getElementById('maskEditorCanvas');
@@ -44,6 +50,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const zoomInBtn = document.getElementById('maskZoomIn');
     const undoBtn = document.getElementById('maskUndo');
     const redoBtn = document.getElementById('maskRedo');
+    const autoBgBtn = document.getElementById('maskAutoBgBtn');
     const cropControls = document.getElementById('maskCropControls');
     const autoCropBtn = document.getElementById('maskCropAuto');
     const applyCropBtn = document.getElementById('maskCropApply');
@@ -714,6 +721,38 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const onSizeChange = () => {
       brushRadius = Number(sizeInput.value);
     };
+    const onAutoBgClick = async () => {
+      if (!onAutoRemoveBg || !autoBgBtn || !imgWidth || !imgHeight) return;
+      const origLabel = autoBgBtn.textContent;
+      autoBgBtn.disabled = true;
+      autoBgBtn.textContent = 'Removing...';
+      try {
+        const maskedBlob = await fullNobgCanvas.convertToBlob({ type: 'image/png' });
+        const resultBlob = await onAutoRemoveBg(maskedBlob);
+        if (resultBlob) {
+          const url = URL.createObjectURL(resultBlob);
+          try {
+            const img = new Image();
+            await new Promise((res, rej) => {
+              img.onload = res;
+              img.onerror = rej;
+              img.src = url;
+            });
+            pushHistory();
+            fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
+            fullNobgCtx.drawImage(img, 0, 0, imgWidth, imgHeight);
+            syncCanvasView();
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }
+      } catch (err) {
+        console.warn('[auto-bg] Failed:', err);
+      } finally {
+        autoBgBtn.disabled = false;
+        autoBgBtn.textContent = origLabel;
+      }
+    };
 
     eraseBtn.addEventListener('click', onEraseClick);
     restoreBtn.addEventListener('click', onRestoreClick);
@@ -726,6 +765,10 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     zoomResetBtn?.addEventListener('click', onZoomReset);
     undoBtn?.addEventListener('click', doUndo);
     redoBtn?.addEventListener('click', doRedo);
+    if (autoBgBtn) {
+      autoBgBtn.classList.toggle('hidden', !onAutoRemoveBg);
+      autoBgBtn.addEventListener('click', onAutoBgClick);
+    }
     canvas.addEventListener('wheel', onWheel, { passive: false });
     sizeInput.addEventListener('input', onSizeChange);
 
@@ -759,6 +802,8 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       zoomResetBtn?.removeEventListener('click', onZoomReset);
       undoBtn?.removeEventListener('click', doUndo);
       redoBtn?.removeEventListener('click', doRedo);
+      autoBgBtn?.removeEventListener('click', onAutoBgClick);
+      autoBgBtn?.classList.add('hidden');
       canvas.removeEventListener('wheel', onWheel);
       sizeInput.removeEventListener('input', onSizeChange);
       acceptBtn.removeEventListener('click', onAccept);
