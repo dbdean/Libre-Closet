@@ -54,6 +54,23 @@
         {{#if this.notes}}
         <p class="text-xs text-base-content/60 line-clamp-2">{{this.notes}}</p>
         {{/if}}
+        {{#if this.wornDays.length}}
+        <div class="flex flex-wrap items-center gap-1" onclick="event.stopPropagation();">
+          <span class="text-[11px] text-base-content/60">{{t 'lang.CALENDAR_WORN'}}:</span>
+          {{#each this.wornDays}}
+          <a
+            href="/calendar?week={{this.dateParam}}"
+            class="badge badge-outline badge-xs hover:badge-primary no-underline"
+          >{{this.formattedDate}}</a>
+          {{/each}}
+          {{#if this.extraWornDaysCount}}
+          <a
+            href="/outfits/{{this.id}}"
+            class="text-[11px] text-base-content/60 hover:underline"
+          >+{{this.extraWornDaysCount}}</a>
+          {{/if}}
+        </div>
+        {{/if}}
         <a href="/outfits/{{this.id}}" class="flex flex-wrap gap-1 mt-1">
           {{#if this.selfie}}
           <img
@@ -141,6 +158,17 @@
         class="input input-sm input-bordered w-full"
         required
       />
+      <label class="label cursor-pointer justify-start gap-2 py-0">
+        <input
+          type="checkbox"
+          id="calendar-modal-worn"
+          name="worn"
+          value="true"
+          checked
+          class="checkbox checkbox-xs checkbox-primary"
+        />
+        <span class="label-text text-xs">{{t 'lang.CALENDAR_MARK_WORN'}}</span>
+      </label>
       <div class="modal-action mt-0">
         <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('add-to-calendar-modal').close()">{{t 'lang.CANCEL'}}</button>
         <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.SAVE'}}</button>
@@ -163,12 +191,12 @@
 
 <script>
   (function () {
-<<<<<<< HEAD
     const grid = document.getElementById('outfits-grid');
     const modal = document.getElementById('add-to-calendar-modal');
     const form = document.getElementById('add-to-calendar-form');
     const outfitIdInput = document.getElementById('calendar-modal-outfit-id');
     const dateInput = document.getElementById('calendar-modal-date');
+    const wornInput = document.getElementById('calendar-modal-worn');
     const toast = document.getElementById('calendar-toast');
     if (!grid || !modal || !form || !outfitIdInput) return;
 
@@ -179,14 +207,26 @@
       event.preventDefault();
       event.stopPropagation();
       outfitIdInput.value = btn.dataset.calendarOutfitId;
+      if (dateInput && !dateInput.value) {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        dateInput.value = `${y}-${m}-${d}`;
+      }
       modal.showModal();
       dateInput?.focus();
     });
 
     form.addEventListener('htmx:afterRequest', (event) => {
       if (!event.detail?.successful) return;
+      const markedWorn = wornInput?.checked;
       form.reset();
       modal.close();
+      if (markedWorn) {
+        window.location.reload();
+        return;
+      }
       if (toast) {
         toast.classList.remove('hidden');
         clearTimeout(toastTimer);

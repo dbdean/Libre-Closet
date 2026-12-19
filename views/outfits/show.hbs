@@ -176,7 +176,103 @@
   </div>
   {{else}}
   <p class="text-base-content/40 text-sm italic mb-8">No garments added yet.</p>
-  {{/if}} {{!-- Actions --}}
+  {{/if}}
+
+  {{!-- Days worn --}}
+  <div class="card bg-base-100 shadow-sm mb-6">
+    <div class="card-body gap-3">
+      <h2 class="text-base-content/60 text-sm font-semibold">
+        {{t 'lang.DAYS_WORN'}} ({{wornDaysCount}})
+      </h2>
+      {{#if calendarEntries.length}}
+      <ul class="flex flex-col gap-2">
+        {{#each calendarEntries}}
+        <li class="flex items-center justify-between gap-2 p-2 rounded-box bg-base-200/50">
+          <a
+            href="/calendar?week={{this.dateParam}}"
+            class="flex items-center gap-2 text-sm hover:underline min-w-0"
+          >
+            {{#if this.isWorn}}
+            <span class="badge badge-success badge-xs">✓ {{t 'lang.CALENDAR_WORN'}}</span>
+            {{else}}
+            <span class="badge badge-ghost badge-xs">{{t 'lang.PLANNED'}}</span>
+            {{/if}}
+            <span class="font-medium truncate">{{this.displayDate}}</span>
+          </a>
+          <div class="flex items-center gap-1 shrink-0">
+            {{#unless this.isWorn}}
+            <button
+              type="button"
+              hx-post="/calendar/{{this.id}}/worn"
+              hx-vals='{"returnTo":"/outfits/{{../outfit.id}}"}'
+              class="btn btn-ghost btn-xs text-success"
+            >
+              {{t 'lang.CALENDAR_MARK_WORN'}}
+            </button>
+            {{/unless}}
+            <button
+              type="button"
+              hx-post="/calendar/{{this.id}}/delete"
+              hx-vals='{"returnTo":"/outfits/{{../outfit.id}}"}'
+              hx-confirm="{{t 'lang.CALENDAR_DELETE_CONFIRM'}}"
+              class="btn btn-ghost btn-xs btn-square text-base-content/50 hover:text-error"
+              title="{{t 'lang.REMOVE'}}"
+              aria-label="{{t 'lang.REMOVE'}}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </li>
+        {{/each}}
+      </ul>
+      {{else}}
+      <p class="text-sm text-base-content/40 italic">{{t 'lang.NEVER_WORN'}}</p>
+      {{/if}}
+
+      <form
+        method="POST"
+        action="/calendar"
+        class="flex flex-wrap items-center gap-2 pt-2 border-t border-base-200"
+      >
+        <input type="hidden" name="outfitId" value="{{outfit.id}}" />
+        <input type="hidden" name="returnTo" value="/outfits/{{outfit.id}}" />
+        <input
+          type="date"
+          id="outfit-assign-date"
+          name="date"
+          class="input input-sm input-bordered flex-1 min-w-[9rem]"
+          required
+        />
+        <label class="label cursor-pointer gap-1.5 py-0">
+          <input
+            type="checkbox"
+            name="worn"
+            value="true"
+            checked
+            class="checkbox checkbox-xs checkbox-primary"
+          />
+          <span class="label-text text-xs">{{t 'lang.CALENDAR_MARK_WORN'}}</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.ASSIGN_DAY'}}</button>
+      </form>
+      <script>
+        (function () {
+          const input = document.getElementById('outfit-assign-date');
+          if (input && !input.value) {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            input.value = `${y}-${m}-${d}`;
+          }
+        })();
+      </script>
+    </div>
+  </div>
+
+  {{!-- Actions --}}
   <div class="divider"></div>
   <div class="flex gap-3 justify-between items-center">
     <a href="/outfits/{{outfit.id}}/edit?returnTo=/outfits/{{outfit.id}}" class="btn btn-outline btn-sm">
