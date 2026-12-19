@@ -436,7 +436,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
         if (brushMode === 'crop') {
           canvas.style.cursor = cursorForHit(hitTestCrop(pos.x, pos.y));
         } else {
-          canvas.style.cursor = 'crosshair';
+          canvas.style.cursor = 'none';
           drawBrushPreview(pos.x, pos.y, pos.r);
         }
         return;
@@ -541,7 +541,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     };
     const onKeyUp = (e) => {
       if (e.key === 'Control' && !panning) {
-        canvas.style.cursor = 'crosshair';
+        canvas.style.cursor = brushMode === 'crop' ? 'crosshair' : 'none';
       }
     };
     const onTouchStart = (e) => {
@@ -599,7 +599,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       sizeWrap?.classList.toggle('hidden', mode === 'crop');
       cropControls?.classList.toggle('hidden', mode !== 'crop');
       if (mode === 'crop') applyZoom(1);
-      canvas.style.cursor = 'crosshair';
+      canvas.style.cursor = mode === 'crop' ? 'crosshair' : 'none';
       syncCanvasView();
     };
 
