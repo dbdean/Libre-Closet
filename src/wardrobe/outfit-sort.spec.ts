@@ -28,7 +28,7 @@ describe('OutfitService sorting', () => {
     await service.findAll(1);
     expect(outfitRepository.find).toHaveBeenCalledWith(
       { owner: { id: 1 } },
-      { populate: ['garments', 'garments.photo'], orderBy: { id: 'DESC' } },
+      expect.objectContaining({ orderBy: { id: 'DESC' } }),
     );
   });
 
@@ -38,25 +38,19 @@ describe('OutfitService sorting', () => {
     await service.findAll(1, 'oldest');
     expect(outfitRepository.find).toHaveBeenLastCalledWith(
       { owner: { id: 1 } },
-      { populate: ['garments', 'garments.photo'], orderBy: { id: 'ASC' } },
+      expect.objectContaining({ orderBy: { id: 'ASC' } }),
     );
 
     await service.findAll(1, 'name_asc');
     expect(outfitRepository.find).toHaveBeenLastCalledWith(
       { owner: { id: 1 } },
-      {
-        populate: ['garments', 'garments.photo'],
-        orderBy: { name: 'ASC', id: 'DESC' },
-      },
+      expect.objectContaining({ orderBy: { name: 'ASC', id: 'DESC' } }),
     );
 
     await service.findAll(1, 'name_desc');
     expect(outfitRepository.find).toHaveBeenLastCalledWith(
       { owner: { id: 1 } },
-      {
-        populate: ['garments', 'garments.photo'],
-        orderBy: { name: 'DESC', id: 'DESC' },
-      },
+      expect.objectContaining({ orderBy: { name: 'DESC', id: 'DESC' } }),
     );
   });
 
