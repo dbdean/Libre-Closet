@@ -166,17 +166,23 @@ export const wireUpPhotoInput = async () => {
       }, delayMs),
     );
 
-    activeProgressHandler = (key) => {
+    activeProgressHandler = (key, current, total) => {
       latestProgressEventAt = Date.now();
       if (key.startsWith('compute:')) {
         fallbackTimers.forEach(clearTimeout);
       }
       updateStatusText(bgStatus, bgStatusText, key);
+      if (bgStatusHint) {
+        bgStatusHint.textContent = `Stage: ${key} (${current}/${total})`;
+      }
     };
 
     try {
       console.log(config);
       const rawBlob = await removeBackground(squareFile, config);
+      if (bgStatusHint) {
+        bgStatusHint.textContent = 'Opening mask editor...';
+      }
       const blob = await openMaskEditor(squareFile, rawBlob);
 
       const dt = new DataTransfer();
