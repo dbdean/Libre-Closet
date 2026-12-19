@@ -18,6 +18,8 @@ export function openMaskEditor(
     const ctx = canvas.getContext('2d');
     const overlay = document.getElementById('maskCropOverlay');
     const overlayCtx = overlay ? overlay.getContext('2d') : null;
+    const loupe = document.getElementById('maskTouchLoupe');
+    const loupeCtx = loupe ? loupe.getContext('2d') : null;
 
     // Full-resolution off-screen canvases (always uncropped).
     const fullNobgCanvas = new OffscreenCanvas(1, 1);
@@ -59,6 +61,8 @@ export function openMaskEditor(
     let zoomLevel = 1;
     let panning = false;
     let panStart = null;
+    let pinchState = null;
+    let lastPaintPos = null;
     const undoStack = [];
     const redoStack = [];
     const MAX_HISTORY = 40;
@@ -137,7 +141,7 @@ export function openMaskEditor(
 
       zoomLevel = nextZoom;
       if (canvasWrap) {
-        canvasWrap.style.width = `${Math.round(zoomLevel * 100)}%`;
+        canvasWrap.style.width = `${(zoomLevel * 100).toFixed(2)}%`;
       }
       if (zoomResetBtn) {
         zoomResetBtn.textContent = `${Math.round(zoomLevel * 100)}%`;
@@ -478,6 +482,72 @@ export function openMaskEditor(
       }
     };
 
+    const LOUPE_CSS_SIZE = 112;
+    const LOUPE_ZOOM = 2.5;
+    const hideTouchLoupe = () => {
+      loupe?.classList.add('hidden');
+    };
+
+    const drawTouchLoupe = (clientX, clientY) => {
+      if (!loupe || !loupeCtx || brushMode === 'crop') {
+        hideTouchLoupe();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || canvas.width <= 0) return;
+
+      const left = Math.max(8, Math.min(window.innerWidth - LOUPE_CSS_SIZE - 8, clientX - LOUPE_CSS_SIZE / 2));
+      let top = clientY - LOUPE_CSS_SIZE - 34;
+      if (top < 8) {
+        top = Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY + 44);
+      }
+      loupe.style.left = `${Math.round(left)}px`;
+      loupe.style.top = `${Math.round(top)}px`;
+      loupe.classList.remove('hidden');
+
+      const w = loupe.width;
+      const h = loupe.height;
+      const dprScale = w / LOUPE_CSS_SIZE;
+      const pos = toCanvasPos(clientX, clientY);
+      const scale = LOUPE_ZOOM * dprScale * (rect.width / canvas.width);
+
+      // Checkerboard background matching the canvas backdrop
+      const cell = 8 * dprScale;
+      loupeCtx.fillStyle = '#ffffff';
+      loupeCtx.fillRect(0, 0, w, h);
+      loupeCtx.fillStyle = '#cccccc';
+      for (let row = 0; row * cell < h; row++) {
+        for (let col = 0; col * cell < w; col++) {
+          if (((col + row) & 1) === 0) {
+            loupeCtx.fillRect(col * cell, row * cell, cell, cell);
+          }
+        }
+      }
+
+      // Zoomed canvas centered at the touch point
+      loupeCtx.save();
+      loupeCtx.translate(w / 2, h / 2);
+      loupeCtx.scale(scale, scale);
+      loupeCtx.translate(-pos.x, -pos.y);
+      loupeCtx.drawImage(canvas, 0, 0);
+      loupeCtx.restore();
+
+      // Brush ring & center crosshair
+      const ringRadius = pos.r * scale;
+      loupeCtx.save();
+      loupeCtx.beginPath();
+      loupeCtx.arc(w / 2, h / 2, ringRadius, 0, Math.PI * 2);
+      loupeCtx.strokeStyle = brushMode === 'erase' ? '#ef4444' : '#22c55e';
+      loupeCtx.lineWidth = 2 * dprScale;
+      loupeCtx.stroke();
+
+      loupeCtx.beginPath();
+      loupeCtx.arc(w / 2, h / 2, 1.5 * dprScale, 0, Math.PI * 2);
+      loupeCtx.fillStyle = brushMode === 'erase' ? '#ef4444' : '#22c55e';
+      loupeCtx.fill();
+      loupeCtx.restore();
+    };
+
     const handlePointerDown = (clientX, clientY) => {
       painting = true;
       const pos = toCanvasPos(clientX, clientY);
@@ -504,6 +574,7 @@ export function openMaskEditor(
       pushHistory(true);
       strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
       strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
+      lastPaintPos = { x: pos.x, y: pos.y };
       drawBrushPreview(pos.x, pos.y, pos.r);
     };
 
@@ -546,8 +617,24 @@ export function openMaskEditor(
       const offX = appliedCrop ? appliedCrop.x : 0;
       const offY = appliedCrop ? appliedCrop.y : 0;
       pushHistory(true);
-      strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
-      strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
+      if (lastPaintPos) {
+        const dx = pos.x - lastPaintPos.x;
+        const dy = pos.y - lastPaintPos.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(1, pos.r * 0.35);
+        const steps = Math.ceil(dist / step);
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const ix = lastPaintPos.x + dx * t;
+          const iy = lastPaintPos.y + dy * t;
+          strokeMask(ctx, ix, iy, pos.r, -offX, -offY);
+          strokeMask(fullNobgCtx, ix + offX, iy + offY, pos.r, 0, 0);
+        }
+      } else {
+        strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
+        strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
+      }
+      lastPaintPos = { x: pos.x, y: pos.y };
       drawBrushPreview(pos.x, pos.y, pos.r);
     };
 
@@ -559,6 +646,8 @@ export function openMaskEditor(
       painting = false;
       panning = false;
       panStart = null;
+      pinchState = null;
+      lastPaintPos = null;
       cropAction = null;
       cropStart = null;
       cropAnchor = null;
@@ -625,33 +714,70 @@ export function openMaskEditor(
         canvas.style.cursor = brushMode === 'crop' ? 'crosshair' : 'none';
       }
     };
+    const getTouchMetrics = (t0, t1) => ({
+      mx: (t0.clientX + t1.clientX) / 2,
+      my: (t0.clientY + t1.clientY) / 2,
+      dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+    });
     const onTouchStart = (e) => {
       e.preventDefault();
       if (e.touches.length === 2) {
-        const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-        const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        startPan(mx, my);
+        const { mx, my, dist } = getTouchMetrics(e.touches[0], e.touches[1]);
+        painting = false;
+        panning = true;
+        panStart = null;
+        lastPaintPos = null;
+        clearBrushPreview();
+        hideTouchLoupe();
+        pinchState = {
+          startDist: dist,
+          startZoom: zoomLevel,
+          lastMidX: mx,
+          lastMidY: my,
+        };
         return;
       }
-      if (e.touches.length === 1) {
+      if (e.touches.length === 1 && !pinchState) {
         handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        drawTouchLoupe(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
     const onTouchMove = (e) => {
       e.preventDefault();
-      if (panning && e.touches.length === 2) {
-        const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-        const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        movePan(mx, my);
+      if (e.touches.length === 2 && pinchState) {
+        const { mx, my, dist } = getTouchMetrics(e.touches[0], e.touches[1]);
+        if (scrollWrap) {
+          scrollWrap.scrollLeft -= mx - pinchState.lastMidX;
+          scrollWrap.scrollTop -= my - pinchState.lastMidY;
+        }
+        pinchState.lastMidX = mx;
+        pinchState.lastMidY = my;
+
+        if (brushMode !== 'crop' && pinchState.startDist > 0) {
+          const targetZoom = pinchState.startZoom * (dist / pinchState.startDist);
+          applyZoom(targetZoom, mx, my);
+        }
         return;
       }
       if (!panning && e.touches.length === 1) {
         handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        if (painting) {
+          drawTouchLoupe(e.touches[0].clientX, e.touches[0].clientY);
+        }
       }
     };
-    const onTouchEnd = () => {
-      handlePointerUp();
-      clearBrushPreview();
+    const onTouchEnd = (e) => {
+      if (e.touches.length < 2) {
+        pinchState = null;
+      }
+      if (e.touches.length === 0) {
+        handlePointerUp();
+        clearBrushPreview();
+        hideTouchLoupe();
+      } else {
+        panning = false;
+        hideTouchLoupe();
+      }
     };
 
     canvas.addEventListener('mousedown', onMouseDown);
@@ -663,6 +789,7 @@ export function openMaskEditor(
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchend', onTouchEnd);
+    canvas.addEventListener('touchcancel', onTouchEnd);
 
     // --- Exclusive modal mode switching ---
     const setMode = (mode) => {
@@ -679,7 +806,10 @@ export function openMaskEditor(
       }
       sizeWrap?.classList.toggle('hidden', mode === 'crop');
       cropControls?.classList.toggle('hidden', mode !== 'crop');
-      if (mode === 'crop') applyZoom(1);
+      if (mode === 'crop') {
+        applyZoom(1);
+        hideTouchLoupe();
+      }
       canvas.style.cursor = mode === 'crop' ? 'crosshair' : 'none';
       syncCanvasView();
     };
@@ -776,16 +906,12 @@ export function openMaskEditor(
     autoCropBtn?.addEventListener('click', onAutoCrop);
     applyCropBtn?.addEventListener('click', onApplyCrop);
     clearCropBtn?.addEventListener('click', onClearCrop);
-    zoomOutBtn?.addEventListener('click', onZoomOut);
-    zoomInBtn?.addEventListener('click', onZoomIn);
-    zoomResetBtn?.addEventListener('click', onZoomReset);
     undoBtn?.addEventListener('click', doUndo);
     redoBtn?.addEventListener('click', doRedo);
     if (autoBgBtn) {
       autoBgBtn.classList.toggle('hidden', !onAutoRemoveBg);
       autoBgBtn.addEventListener('click', onAutoBgClick);
     }
-    canvas.addEventListener('wheel', onWheel, { passive: false });
     sizeInput.addEventListener('input', onSizeChange);
 
     brushRadius = Number(sizeInput.value);
@@ -807,6 +933,7 @@ export function openMaskEditor(
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
       eraseBtn.removeEventListener('click', onEraseClick);
       restoreBtn.removeEventListener('click', onRestoreClick);
       cropBtn?.removeEventListener('click', onCropClick);
@@ -828,6 +955,7 @@ export function openMaskEditor(
         overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
       }
       applyCropBtn?.classList.add('hidden');
+      hideTouchLoupe();
       applyZoom(1);
       dialog.close();
     };
