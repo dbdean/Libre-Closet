@@ -1,65 +1,80 @@
 {{!-- Mask editor dialog --}}
 <dialog id="maskEditorDialog" class="modal">
   <div class="modal-box w-full max-w-lg p-4 flex flex-col gap-4">
-    <h3 class="font-bold text-lg">{{t 'lang.MASK_EDITOR_TITLE'}}</h3>
-    {{!-- Brush controls --}}
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="join">
-        <button id="maskBrushErase" class="btn btn-sm join-item">
-          {{t 'lang.MASK_BRUSH_ERASE'}}
+    <div
+      id="maskEditorSection"
+      class="flex flex-col gap-4 {{#if showPhotoForm}}{{#unless hasPhoto}}hidden{{/unless}}{{/if}}"
+    >
+      <h3 class="font-bold text-lg">{{t 'lang.MASK_EDITOR_TITLE'}}</h3>
+      {{!-- Brush controls --}}
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="join">
+          <button id="maskBrushErase" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_ERASE'}}
+          </button>
+          <button id="maskBrushRestore" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_RESTORE'}}
+          </button>
+        </div>
+        <div class="flex items-center gap-2 flex-1 min-w-32">
+          <span class="text-xs text-base-content/60 shrink-0"
+            >{{t 'lang.MASK_BRUSH_SIZE'}}</span
+          >
+          <input
+            id="maskBrushSize"
+            type="range"
+            min="4"
+            max="80"
+            value="20"
+            class="range range-xs flex-1"
+          />
+        </div>
+      </div>
+      <div class="overflow-auto rounded-box border border-base-300 bg-base-200">
+        <canvas
+          id="maskEditorCanvas"
+          class="block max-w-full mx-auto cursor-crosshair"
+          style="
+            background-image:
+              linear-gradient(45deg, #cccccc 25%, transparent 25%),
+              linear-gradient(-45deg, #cccccc 25%, transparent 25%),
+              linear-gradient(45deg, transparent 75%, #cccccc 75%),
+              linear-gradient(-45deg, transparent 75%, #cccccc 75%);
+            background-size: 16px 16px;
+            background-position:
+              0 0,
+              0 8px,
+              8px -8px,
+              -8px 0px;
+            background-color: #ffffff;
+          "
+        ></canvas>
+      </div>
+      <div class="modal-action mt-0">
+        <button id="maskEditorSkip" class="btn btn-ghost btn-sm">
+          {{t 'lang.MASK_EDITOR_SKIP'}}
         </button>
-        <button id="maskBrushRestore" class="btn btn-sm join-item">
-          {{t 'lang.MASK_BRUSH_RESTORE'}}
+        <button id="maskEditorAccept" class="btn btn-primary btn-sm">
+          {{t 'lang.MASK_EDITOR_ACCEPT'}}
         </button>
       </div>
-      <div class="flex items-center gap-2 flex-1 min-w-32">
-        <span class="text-xs text-base-content/60 shrink-0"
-          >{{t 'lang.MASK_BRUSH_SIZE'}}</span
-        >
-        <input
-          id="maskBrushSize"
-          type="range"
-          min="4"
-          max="80"
-          value="20"
-          class="range range-xs flex-1"
-        />
-      </div>
     </div>
-    <div class="overflow-auto rounded-box border border-base-300 bg-base-200">
-      <canvas
-        id="maskEditorCanvas"
-        class="block max-w-full mx-auto cursor-crosshair"
-        style="
-          background-image:
-            linear-gradient(45deg, #cccccc 25%, transparent 25%),
-            linear-gradient(-45deg, #cccccc 25%, transparent 25%),
-            linear-gradient(45deg, transparent 75%, #cccccc 75%),
-            linear-gradient(-45deg, transparent 75%, #cccccc 75%);
-          background-size: 16px 16px;
-          background-position:
-            0 0,
-            0 8px,
-            8px -8px,
-            -8px 0px;
-          background-color: #ffffff;
-        "
-      ></canvas>
-    </div>
-    <div class="modal-action mt-0">
-      <button id="maskEditorSkip" class="btn btn-ghost btn-sm">
-        {{t 'lang.MASK_EDITOR_SKIP'}}
-      </button>
-      <button id="maskEditorAccept" class="btn btn-primary btn-sm">
-        {{t 'lang.MASK_EDITOR_ACCEPT'}}
-      </button>
-    </div>
-    {{#if showGarmentPhotoForm}}
+    {{#if showPhotoForm}}
+    {{#if hasPhoto}}
     <div class="divider my-0 text-xs text-base-content/50">
-      {{#if garment.photo}}{{t 'lang.UPDATE_PHOTO'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+      {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}
     </div>
+    {{else}}
+    <h3 class="font-bold text-lg">
+      {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+    </h3>
+    {{/if}}
     <form
+      {{#if outfit}}
+      hx-post="/outfits/{{outfit.id}}/selfie"
+      {{else}}
       hx-post="/wardrobe/{{garment.id}}/photo{{#if viewOwner}}?ownerId={{viewOwner}}{{/if}}"
+      {{/if}}
       hx-encoding="multipart/form-data"
       hx-indicator="#loading"
       hx-target="main"
@@ -87,7 +102,7 @@
           id="photoCaptureInput"
           class="hidden"
           accept="image/jpeg,image/png,image/gif,image/webp"
-          capture="environment"
+          capture="{{#if captureMode}}{{captureMode}}{{else}}environment{{/if}}"
         />
         <button
           id="photoCaptureBtn"
@@ -117,8 +132,11 @@
           </svg>
         </button>
         <button id="photoBtn" class="btn btn-neutral btn-sm" disabled>
-          {{#if garment.photo}}{{t 'lang.UPDATE_PHOTO'}}{{else}}{{t
-          'lang.ADD_PHOTO'}}{{/if}}
+          {{#if outfit}}
+            {{#if hasPhoto}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.ADD_SELFIE'}}{{/if}}
+          {{else}}
+            {{#if hasPhoto}}{{t 'lang.UPDATE_PHOTO'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+          {{/if}}
         </button>
         <span
           id="loading"
