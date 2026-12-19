@@ -14,6 +14,10 @@ export function openMaskEditor(
 ) {
   return new Promise((resolve) => {
     const dialog = document.getElementById('maskEditorDialog');
+    const section = document.getElementById('maskEditorSection');
+    const wasOpen = dialog.open;
+    const wasSectionHidden = section?.classList.contains('hidden') ?? false;
+    if (wasSectionHidden) section.classList.remove('hidden');
     const canvas = document.getElementById('maskEditorCanvas');
     const ctx = canvas.getContext('2d');
     const overlay = document.getElementById('maskCropOverlay');
@@ -964,7 +968,8 @@ export function openMaskEditor(
       applyCropBtn?.classList.add('hidden');
       hideTouchLoupe();
       applyZoom(1);
-      dialog.close();
+      if (wasSectionHidden) section?.classList.add('hidden');
+      if (!wasOpen) dialog.close();
     };
 
     const onAccept = async () => {
@@ -997,6 +1002,6 @@ export function openMaskEditor(
     acceptBtn.addEventListener('click', onAccept);
     skipBtn.addEventListener('click', onSkip);
 
-    dialog.showModal();
+    if (!wasOpen) dialog.showModal();
   });
 }
