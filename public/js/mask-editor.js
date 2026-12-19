@@ -61,15 +61,27 @@ export function openMaskEditor(
     let panStart = null;
     const undoStack = [];
     const redoStack = [];
-    const MAX_HISTORY = 25;
+    const MAX_HISTORY = 40;
+    const BRUSH_COALESCE_MS = 1500;
+    let lastBrushEndTime = 0;
+    let lastBrushMode = null;
 
     const updateHistoryBtns = () => {
       if (undoBtn) undoBtn.disabled = undoStack.length === 0;
       if (redoBtn) redoBtn.disabled = redoStack.length === 0;
     };
 
-    const pushHistory = () => {
+    const pushHistory = (isBrush = false) => {
       if (!imgWidth || !imgHeight) return;
+      const now = Date.now();
+      if (
+        isBrush &&
+        undoStack.length > 0 &&
+        lastBrushMode === brushMode &&
+        now - lastBrushEndTime <= BRUSH_COALESCE_MS
+      ) {
+        return;
+      }
       undoStack.push({
         imageData: fullNobgCtx.getImageData(0, 0, imgWidth, imgHeight),
         appliedCrop: appliedCrop ? { ...appliedCrop } : null,
@@ -489,7 +501,7 @@ export function openMaskEditor(
       }
       const offX = appliedCrop ? appliedCrop.x : 0;
       const offY = appliedCrop ? appliedCrop.y : 0;
-      pushHistory();
+      pushHistory(true);
       strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
       strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
       drawBrushPreview(pos.x, pos.y, pos.r);
@@ -533,13 +545,17 @@ export function openMaskEditor(
       }
       const offX = appliedCrop ? appliedCrop.x : 0;
       const offY = appliedCrop ? appliedCrop.y : 0;
-      pushHistory();
+      pushHistory(true);
       strokeMask(ctx, pos.x, pos.y, pos.r, -offX, -offY);
       strokeMask(fullNobgCtx, pos.x + offX, pos.y + offY, pos.r, 0, 0);
       drawBrushPreview(pos.x, pos.y, pos.r);
     };
 
     const handlePointerUp = () => {
+      if (painting && brushMode !== 'crop') {
+        lastBrushEndTime = Date.now();
+        lastBrushMode = brushMode;
+      }
       painting = false;
       panning = false;
       panStart = null;
