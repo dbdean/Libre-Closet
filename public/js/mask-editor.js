@@ -283,6 +283,8 @@ export function openMaskEditor(
           overlay.height = viewH;
           overlayCtx.clearRect(0, 0, viewW, viewH);
         }
+        applyCropBtn?.classList.add('hidden');
+        clearCropBtn?.classList.add('hidden');
       }
     };
 
