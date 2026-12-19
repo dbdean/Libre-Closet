@@ -186,6 +186,37 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       overlayCtx.restore();
     };
 
+    const computeAutoCropRect = () => {
+      if (!imgWidth || !imgHeight) return null;
+      const { data } = fullNobgCtx.getImageData(0, 0, imgWidth, imgHeight);
+      let minX = imgWidth;
+      let minY = imgHeight;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < imgHeight; y++) {
+        const rowOff = y * imgWidth * 4;
+        for (let x = 0; x < imgWidth; x++) {
+          if (data[rowOff + x * 4 + 3] > 10) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX || maxY < minY) return null;
+      const fgW = maxX - minX + 1;
+      const fgH = maxY - minY + 1;
+      const maxDim = Math.max(fgW, fgH);
+      const pad = Math.round(maxDim * 0.05);
+      const side = Math.max(24, Math.min(imgWidth, imgHeight, maxDim + pad * 2));
+      const cx = minX + fgW / 2;
+      const cy = minY + fgH / 2;
+      const x = Math.max(0, Math.min(imgWidth - side, Math.round(cx - side / 2)));
+      const y = Math.max(0, Math.min(imgHeight - side, Math.round(cy - side / 2)));
+      return { x, y, size: side };
+    };
+
     const syncCanvasView = () => {
       if (!imgWidth || !imgHeight) return;
       if (brushMode === 'crop') {
@@ -197,8 +228,8 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
           overlay.width = imgWidth;
           overlay.height = imgHeight;
         }
-        if (!cropRect && appliedCrop) {
-          cropRect = { ...appliedCrop };
+        if (!cropRect) {
+          cropRect = appliedCrop ? { ...appliedCrop } : computeAutoCropRect();
         }
         drawCropOverlay();
       } else {
