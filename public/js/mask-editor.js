@@ -27,8 +27,9 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
 
     let appliedCrop = null; // { x, y, size } in full-image pixels
     let cropRect = null; // { x, y, size } active box in crop mode
-    let cropAction = null; // 'draw' | 'move'
+    let cropAction = null; // 'draw' | 'move' | 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se'
     let cropStart = null;
+    let cropAnchor = null;
     let moveOffset = null;
 
     const eraseBtn = document.getElementById('maskBrushErase');
@@ -44,7 +45,16 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       if (!overlay || !overlayCtx) return;
       overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
       const hasBox = brushMode === 'crop' && cropRect && cropRect.size >= 4;
-      applyCropBtn?.classList.toggle('hidden', !hasBox);
+      if (applyCropBtn) {
+        applyCropBtn.classList.toggle('hidden', !hasBox);
+        if (hasBox && imgWidth > 0 && imgHeight > 0) {
+          const rightPct = ((cropRect.x + cropRect.size) / imgWidth) * 100;
+          const bottomPct = ((cropRect.y + cropRect.size) / imgHeight) * 100;
+          applyCropBtn.style.left = `calc(${rightPct.toFixed(2)}% - 6px)`;
+          applyCropBtn.style.top = `calc(${bottomPct.toFixed(2)}% - 6px)`;
+          applyCropBtn.style.transform = 'translate(-100%, -100%)';
+        }
+      }
       clearCropBtn?.classList.toggle('hidden', !(brushMode === 'crop' && (cropRect || appliedCrop)));
       if (!hasBox) return;
 
@@ -57,6 +67,23 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       overlayCtx.strokeStyle = '#ffffff';
       overlayCtx.lineWidth = Math.max(2, overlay.width / 300);
       overlayCtx.strokeRect(x, y, size, size);
+
+      // Edge/corner handles
+      const hs = Math.max(6, overlay.width / 90);
+      overlayCtx.fillStyle = '#ffffff';
+      const handlePts = [
+        [x, y],
+        [x + size / 2, y],
+        [x + size, y],
+        [x, y + size / 2],
+        [x + size, y + size / 2],
+        [x, y + size],
+        [x + size / 2, y + size],
+        [x + size, y + size],
+      ];
+      for (const [hx, hy] of handlePts) {
+        overlayCtx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+      }
 
       overlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
       overlayCtx.lineWidth = Math.max(1, overlay.width / 600);
@@ -172,13 +199,74 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       };
     };
 
-    const isInsideCrop = (x, y) =>
-      cropRect &&
-      cropRect.size >= 4 &&
-      x >= cropRect.x &&
-      x <= cropRect.x + cropRect.size &&
-      y >= cropRect.y &&
-      y <= cropRect.y + cropRect.size;
+    const hitTestCrop = (x, y) => {
+      if (!cropRect || cropRect.size < 8) return null;
+      const rect = canvas.getBoundingClientRect();
+      const tol = Math.max(12, 16 * (canvas.width / Math.max(1, rect.width)));
+      const { x: rx, y: ry, size: rs } = cropRect;
+      const rRight = rx + rs;
+      const rBottom = ry + rs;
+
+      const nearLeft = Math.abs(x - rx) <= tol && y >= ry - tol && y <= rBottom + tol;
+      const nearRight = Math.abs(x - rRight) <= tol && y >= ry - tol && y <= rBottom + tol;
+      const nearTop = Math.abs(y - ry) <= tol && x >= rx - tol && x <= rRight + tol;
+      const nearBottom = Math.abs(y - rBottom) <= tol && x >= rx - tol && x <= rRight + tol;
+
+      if (nearTop && nearLeft) return 'nw';
+      if (nearTop && nearRight) return 'ne';
+      if (nearBottom && nearLeft) return 'sw';
+      if (nearBottom && nearRight) return 'se';
+      if (nearTop) return 'n';
+      if (nearBottom) return 's';
+      if (nearLeft) return 'w';
+      if (nearRight) return 'e';
+      if (x > rx && x < rRight && y > ry && y < rBottom) return 'move';
+      return null;
+    };
+
+    const cursorForHit = (hit) => {
+      if (hit === 'nw' || hit === 'se') return 'nwse-resize';
+      if (hit === 'ne' || hit === 'sw') return 'nesw-resize';
+      if (hit === 'n' || hit === 's') return 'ns-resize';
+      if (hit === 'e' || hit === 'w') return 'ew-resize';
+      if (hit === 'move') return 'move';
+      return 'crosshair';
+    };
+
+    const resizeCropSquare = (action, cx, cy) => {
+      const minSize = 24;
+      const { x: ax, y: ay, size: as } = cropAnchor;
+      const aRight = ax + as;
+      const aBottom = ay + as;
+      let side;
+      let x = ax;
+      let y = ay;
+
+      if (action === 'e') {
+        side = Math.max(minSize, Math.min(cx - ax, imgWidth - ax, imgHeight - ay));
+      } else if (action === 's') {
+        side = Math.max(minSize, Math.min(cy - ay, imgHeight - ay, imgWidth - ax));
+      } else if (action === 'w') {
+        side = Math.max(minSize, Math.min(aRight - cx, aRight, imgHeight - ay));
+        x = aRight - side;
+      } else if (action === 'n') {
+        side = Math.max(minSize, Math.min(aBottom - cy, aBottom, imgWidth - ax));
+        y = aBottom - side;
+      } else if (action === 'se') {
+        side = Math.max(minSize, Math.min(Math.max(cx - ax, cy - ay), imgWidth - ax, imgHeight - ay));
+      } else if (action === 'nw') {
+        side = Math.max(minSize, Math.min(Math.max(aRight - cx, aBottom - cy), aRight, aBottom));
+        x = aRight - side;
+        y = aBottom - side;
+      } else if (action === 'ne') {
+        side = Math.max(minSize, Math.min(Math.max(cx - ax, aBottom - cy), imgWidth - ax, aBottom));
+        y = aBottom - side;
+      } else if (action === 'sw') {
+        side = Math.max(minSize, Math.min(Math.max(aRight - cx, cy - ay), aRight, imgHeight - ay));
+        x = aRight - side;
+      }
+      cropRect = { x, y, size: side };
+    };
 
     const strokeMask = (targetCtx, x, y, r, origOffX, origOffY) => {
       if (brushMode === 'erase') {
@@ -205,9 +293,13 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       if (brushMode === 'crop') {
         const cx = Math.max(0, Math.min(imgWidth, pos.x));
         const cy = Math.max(0, Math.min(imgHeight, pos.y));
-        if (isInsideCrop(cx, cy)) {
+        const hit = hitTestCrop(cx, cy);
+        if (hit === 'move') {
           cropAction = 'move';
           moveOffset = { dx: cx - cropRect.x, dy: cy - cropRect.y };
+        } else if (hit) {
+          cropAction = hit;
+          cropAnchor = { ...cropRect };
         } else {
           cropAction = 'draw';
           cropStart = { x: cx, y: cy };
@@ -226,7 +318,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       const pos = toCanvasPos(clientX, clientY);
       if (!painting) {
         if (brushMode === 'crop') {
-          canvas.style.cursor = isInsideCrop(pos.x, pos.y) ? 'move' : 'crosshair';
+          canvas.style.cursor = cursorForHit(hitTestCrop(pos.x, pos.y));
         } else {
           canvas.style.cursor = 'crosshair';
         }
@@ -251,6 +343,9 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
             size: side,
           };
           drawCropOverlay();
+        } else if (cropAction && cropAnchor) {
+          resizeCropSquare(cropAction, cx, cy);
+          drawCropOverlay();
         }
         return;
       }
@@ -264,6 +359,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       painting = false;
       cropAction = null;
       cropStart = null;
+      cropAnchor = null;
       moveOffset = null;
     };
 
@@ -360,6 +456,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       if (overlay && overlayCtx) {
         overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
       }
+      applyCropBtn?.classList.add('hidden');
       dialog.close();
     };
 
