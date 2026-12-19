@@ -219,7 +219,13 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
 
       const formData = new FormData();
       formData.append('nobgPhoto', new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
-      await fetch(`/wardrobe/${garmentId}/nobg`, { method: 'POST', body: formData });
+      let targetUrl = `/wardrobe/${garmentId}/nobg`;
+      if (editedBlob.cropRect) {
+        const { x, y, size } = editedBlob.cropRect;
+        const sep = targetUrl.includes('?') ? '&' : '?';
+        targetUrl = `${targetUrl}${sep}crop=${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
+      }
+      await fetch(targetUrl, { method: 'POST', body: formData });
 
       // Display the server-cropped result (nobg is served with Cache-Control: no-store).
       const img = btn.closest('figure')?.querySelector('img');
