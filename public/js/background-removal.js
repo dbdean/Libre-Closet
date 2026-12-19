@@ -58,22 +58,33 @@ const updateStatusText = (bgStatus, bgStatusText, key) => {
   }
 };
 
+const MAX_MASK_SIZE = 1080;
+
 /**
- * Centre-pads a Blob into a square PNG OffscreenCanvas blob.
- * This matches the layout produced during the initial upload so that
- * the mask editor's restore brush samples the correct pixel positions.
+ * Centre-pads (and downscales if larger than 1080px) a Blob into a square PNG
+ * OffscreenCanvas blob. Matches the server's 1080x1080 storage cap so mobile
+ * devices don't run ONNX inference or mask-editor buffers on multi-megapixel
+ * camera photos, while keeping restore-brush coordinates aligned.
  * @param {Blob} blob
  * @returns {Promise<Blob>}
  */
 const squarePadBlob = async (blob) => {
   const bitmap = await createImageBitmap(blob);
-  const size = Math.max(bitmap.width, bitmap.height);
+  const maxDim = Math.max(bitmap.width, bitmap.height);
+  const scale = maxDim > MAX_MASK_SIZE ? MAX_MASK_SIZE / maxDim : 1;
+  const size = Math.round(maxDim * scale);
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
   const canvas = new OffscreenCanvas(size, size);
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     bitmap,
-    Math.floor((size - bitmap.width) / 2),
-    Math.floor((size - bitmap.height) / 2),
+    Math.floor((size - width) / 2),
+    Math.floor((size - height) / 2),
+    width,
+    height,
   );
   bitmap.close();
   return canvas.convertToBlob({ type: 'image/png' });
