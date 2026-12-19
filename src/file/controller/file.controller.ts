@@ -109,9 +109,11 @@ export class FileController {
     reply: FastifyReply,
   ) {
     if (!stream) {
-      return reply.header('Cache-Control', 'no-store').redirect(fallbackUrl, 302);
+      return reply
+        .header('Cache-Control', 'private, max-age=300, stale-while-revalidate=86400')
+        .redirect(fallbackUrl, 302);
     }
-    reply.header('Cache-Control', 'no-store');
+    reply.header('Cache-Control', 'private, max-age=300, stale-while-revalidate=86400');
     stream.on('error', (err) => {
       this.logger.error(err);
       if (!reply.sent) {

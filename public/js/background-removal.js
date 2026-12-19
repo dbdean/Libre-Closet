@@ -207,8 +207,8 @@ export const wireUpEditMaskBtn = async (
     try {
       const [origResp, nobgResp, cropResp] = await Promise.all([
         fetch(`/file/${fileName}`),
-        fetch(`/file/nobg-full/${fileName}`),
-        fetch(`/file/crop/${fileName}`).catch(() => null),
+        fetch(`/file/nobg-full/${fileName}`, { cache: 'no-store' }),
+        fetch(`/file/crop/${fileName}`, { cache: 'no-store' }).catch(() => null),
       ]);
       const origBlob = await origResp.blob();
       const nobgBlob = await nobgResp.blob();
@@ -241,6 +241,9 @@ export const wireUpEditMaskBtn = async (
         targetUrl = `${targetUrl}${sep}crop=${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
       }
       await fetch(targetUrl, { method: 'POST', body: formData });
+      // Refresh the browser's cached nobg entries so list views show the edit immediately.
+      fetch(`/file/nobg/${fileName}`, { cache: 'reload' }).catch(() => {});
+      fetch(`/file/nobg-full/${fileName}`, { cache: 'reload' }).catch(() => {});
 
       // Display the server-cropped result (nobg is served with Cache-Control: no-store).
       const img = btn.closest('figure')?.querySelector('img');

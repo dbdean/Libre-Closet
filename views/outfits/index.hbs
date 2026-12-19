@@ -9,7 +9,7 @@
   </div>
 
   {{#if outfits.length}}
-  <div class="flex flex-wrap gap-4 justify-center">
+  <div id="outfits-grid" class="flex flex-wrap gap-4 justify-center">
     {{#each outfits}}
     <div
       class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow"
@@ -17,43 +17,18 @@
       <div class="card-body p-3 cursor-pointer" onclick="window.location = '/outfits/{{this.id}}'">
         <div class="flex items-center justify-between gap-2">
           <a href="/outfits/{{this.id}}" class="card-title text-sm hover:underline truncate">{{this.name}}</a>
-          <div class="dropdown dropdown-end shrink-0" onclick="event.stopPropagation();">
-            <label tabindex="0" class="btn btn-ghost btn-xs btn-square" title="{{t 'lang.ADD_TO_CALENDAR'}}">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z" />
-              </svg>
-            </label>
-            <div tabindex="0" class="dropdown-content z-10 card card-compact shadow-lg bg-base-100 border border-base-300 w-64 mt-1">
-              <div class="card-body p-4 gap-3">
-                <p class="font-semibold text-sm">{{t 'lang.CALENDAR_ADD_OUTFIT_PROMPT'}}</p>
-                <form
-                  hx-post="/calendar"
-                  hx-swap="none"
-                  hx-push-url="false"
-                  _="on htmx:afterRequest[detail.successful]
-                    reset me
-                    call document.activeElement.blur()
-                    for el in <[tabindex]/> in closest .dropdown
-                      call el.blur()
-                    end
-                    remove .hidden from #calendar-toast
-                    wait 3s
-                    add .hidden to #calendar-toast"
-                  class="flex flex-col gap-2"
-                >
-                  <input type="hidden" name="outfitId" value="{{this.id}}" />
-                  <input
-                    type="date"
-                    name="date"
-                    class="input input-sm input-bordered w-full"
-                    required
-                    onblur="this.closest('form').querySelector('[type=submit]').focus()"
-                  />
-                  <button type="submit" class="btn btn-primary btn-sm w-full">{{t 'lang.SAVE'}}</button>
-                </form>
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-square shrink-0"
+            title="{{t 'lang.ADD_TO_CALENDAR'}}"
+            aria-label="{{t 'lang.ADD_TO_CALENDAR'}}"
+            data-calendar-outfit-id="{{this.id}}"
+            onclick="event.stopPropagation();"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z" />
+            </svg>
+          </button>
         </div>
         {{#if this.notes}}
         <p class="text-xs text-base-content/60 line-clamp-2">{{this.notes}}</p>
@@ -63,6 +38,8 @@
           <img
             src="/file/nobg/{{this.selfie.fileName}}"
             alt="{{this.name}}"
+            loading="lazy"
+            decoding="async"
             class="size-20 rounded object-cover ring-2 ring-primary/40"
           />
           {{/if}}
@@ -70,6 +47,8 @@
           <img
             src="/file/nobg/{{this.photo.fileName}}"
             alt="{{this.name}}"
+            loading="lazy"
+            decoding="async"
             class="size-20 rounded object-cover"
           />
           {{else}}
@@ -123,6 +102,35 @@
   {{/if}}
 </main>
 
+<dialog id="add-to-calendar-modal" class="modal">
+  <div class="modal-box max-w-xs">
+    <h3 class="font-semibold text-sm mb-3">{{t 'lang.CALENDAR_ADD_OUTFIT_PROMPT'}}</h3>
+    <form
+      id="add-to-calendar-form"
+      hx-post="/calendar"
+      hx-swap="none"
+      hx-push-url="false"
+      class="flex flex-col gap-3"
+    >
+      <input type="hidden" id="calendar-modal-outfit-id" name="outfitId" value="" />
+      <input
+        type="date"
+        id="calendar-modal-date"
+        name="date"
+        class="input input-sm input-bordered w-full"
+        required
+      />
+      <div class="modal-action mt-0">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('add-to-calendar-modal').close()">{{t 'lang.CANCEL'}}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.SAVE'}}</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>{{t 'lang.CANCEL'}}</button>
+  </form>
+</dialog>
+
 <div id="calendar-toast" class="toast toast-top toast-center hidden z-20 top-20" aria-live="polite">
   <div class="alert alert-success shadow-md">
     <svg xmlns="http://www.w3.org/2000/svg" class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -131,5 +139,39 @@
     <span>{{t 'lang.CALENDAR_OUTFIT_ADDED'}}</span>
   </div>
 </div>
+
+<script>
+  (function () {
+    const grid = document.getElementById('outfits-grid');
+    const modal = document.getElementById('add-to-calendar-modal');
+    const form = document.getElementById('add-to-calendar-form');
+    const outfitIdInput = document.getElementById('calendar-modal-outfit-id');
+    const dateInput = document.getElementById('calendar-modal-date');
+    const toast = document.getElementById('calendar-toast');
+    if (!grid || !modal || !form || !outfitIdInput) return;
+
+    let toastTimer;
+    grid.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-calendar-outfit-id]');
+      if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      outfitIdInput.value = btn.dataset.calendarOutfitId;
+      modal.showModal();
+      dateInput?.focus();
+    });
+
+    form.addEventListener('htmx:afterRequest', (event) => {
+      if (!event.detail?.successful) return;
+      form.reset();
+      modal.close();
+      if (toast) {
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+      }
+    });
+  })();
+</script>
 
 {{>dock}}
