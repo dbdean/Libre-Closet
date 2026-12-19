@@ -75,6 +75,7 @@
                 8px -8px,
                 -8px 0px;
               background-color: #ffffff;
+              touch-action: none;
             "
           ></canvas>
           <canvas
@@ -99,6 +100,13 @@
         </button>
       </div>
     </div>
+    <canvas
+      id="maskTouchLoupe"
+      width="224"
+      height="224"
+      class="fixed z-50 pointer-events-none hidden rounded-full border-2 border-base-content/70 shadow-xl"
+      style="width: 112px; height: 112px;"
+    ></canvas>
     {{#if showPhotoForm}}
     {{#if hasPhoto}}
     <div class="divider my-0 text-xs text-base-content/50">
