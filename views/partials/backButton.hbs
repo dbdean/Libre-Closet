@@ -21,10 +21,12 @@
 <script>
   (function () {
     const key = 'lc_back:' + location.pathname;
+    const isSubOrSelf = (refPath) =>
+      refPath === location.pathname || refPath.startsWith(location.pathname + '/');
     try {
       if (document.referrer) {
         const ref = new URL(document.referrer);
-        if (ref.origin === location.origin && ref.pathname !== location.pathname) {
+        if (ref.origin === location.origin && !isSubOrSelf(ref.pathname)) {
           sessionStorage.setItem(key, document.referrer);
         }
       }
@@ -35,7 +37,7 @@
       try {
         if (document.referrer) {
           const ref = new URL(document.referrer);
-          if (ref.origin === location.origin && ref.pathname !== location.pathname) {
+          if (ref.origin === location.origin && !isSubOrSelf(ref.pathname)) {
             e.preventDefault();
             history.back();
             return;
