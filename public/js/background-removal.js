@@ -222,7 +222,12 @@ export const wireUpEditMaskBtn = async (
       const squaredBlob = await squarePadBlob(origBlob);
       const squaredFile = new File([squaredBlob], fileName, { type: 'image/png' });
 
-      const editedBlob = await openMaskEditor(squaredFile, nobgBlob, initialCrop);
+      const editedBlob = await openMaskEditor(
+        squaredFile,
+        nobgBlob,
+        initialCrop,
+        (maskedBlob) => removeBackground(maskedBlob, config),
+      );
 
       // openMaskEditor resolves with the exact nobgBlob reference on Skip.
       if (editedBlob === nobgBlob) return;
