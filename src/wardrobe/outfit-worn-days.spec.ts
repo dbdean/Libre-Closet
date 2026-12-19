@@ -1,3 +1,7 @@
+jest.mock('../weather/weather.service', () => ({
+  WeatherService: class {},
+}));
+
 import { CalendarService } from './calendar.service';
 
 describe('CalendarService outfit worn days', () => {
