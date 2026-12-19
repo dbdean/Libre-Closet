@@ -19,6 +19,14 @@
             Crop
           </button>
         </div>
+        <div class="join">
+          <button id="maskUndo" type="button" class="btn btn-sm join-item" title="Undo (Ctrl+Z)" disabled>
+            &#8630;
+          </button>
+          <button id="maskRedo" type="button" class="btn btn-sm join-item" title="Redo (Ctrl+Y)" disabled>
+            &#8631;
+          </button>
+        </div>
         <div id="maskCropControls" class="hidden flex items-center gap-2">
           <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
             Reset crop
@@ -43,7 +51,7 @@
           </div>
         </div>
       </div>
-      <div class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
+      <div id="maskScrollWrap" class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
         <div id="maskCanvasWrap" class="relative block mx-auto" style="width: 100%;">
           <canvas
             id="maskEditorCanvas"
