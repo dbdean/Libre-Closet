@@ -482,7 +482,7 @@ export function openMaskEditor(
       }
     };
 
-    const LOUPE_CSS_SIZE = 112;
+    const LOUPE_CSS_SIZE = 160;
     const LOUPE_ZOOM = 2.5;
     const hideTouchLoupe = () => {
       loupe?.classList.add('hidden');
@@ -497,7 +497,7 @@ export function openMaskEditor(
       if (rect.width <= 0 || canvas.width <= 0) return;
 
       const left = Math.max(8, Math.min(window.innerWidth - LOUPE_CSS_SIZE - 8, clientX - LOUPE_CSS_SIZE / 2));
-      let top = clientY - LOUPE_CSS_SIZE - 34;
+      let top = clientY - LOUPE_CSS_SIZE - 28;
       if (top < 8) {
         top = Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY + 44);
       }
@@ -509,7 +509,12 @@ export function openMaskEditor(
       const h = loupe.height;
       const dprScale = w / LOUPE_CSS_SIZE;
       const pos = toCanvasPos(clientX, clientY);
-      const scale = LOUPE_ZOOM * dprScale * (rect.width / canvas.width);
+      // Cap zoom so the brush ring always fits comfortably inside the loupe with surrounding context.
+      const effectiveZoom = Math.max(
+        0.75,
+        Math.min(LOUPE_ZOOM, (LOUPE_CSS_SIZE * 0.28) / Math.max(1, brushRadius)),
+      );
+      const scale = effectiveZoom * dprScale * (rect.width / canvas.width);
 
       // Checkerboard background matching the canvas backdrop
       const cell = 8 * dprScale;
