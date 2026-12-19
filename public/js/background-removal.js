@@ -20,7 +20,8 @@ const config = {
   // @imgly/background-removal handles graceful degradation to WASM if navigator.gpu WebGPU is unavailable
   // when set to 'gpu'.
   device: 'gpu',
-  proxyToWorker: true,
+  // Avoid ort.env.wasm.proxy=true (nested blob: worker), which can hang silently in Android WebView / HTTP.
+  proxyToWorker: false,
   // Note when webgpu is used the 'isnet_quint8' 8bit floating point model gets converted at
   // runtime to fp16. Some overhead is incurred in this conversion step.
   model: 'isnet_quint8',
@@ -167,6 +168,9 @@ export const wireUpPhotoInput = async () => {
 
     activeProgressHandler = (key) => {
       latestProgressEventAt = Date.now();
+      if (key.startsWith('compute:')) {
+        fallbackTimers.forEach(clearTimeout);
+      }
       updateStatusText(bgStatus, bgStatusText, key);
     };
 
