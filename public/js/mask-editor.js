@@ -388,17 +388,20 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       if (brushMode === 'restore') {
         overlayCtx.drawImage(fullOrigCanvas, -offX, -offY);
       } else {
-        // Erase preview: subtle checkerboard tint showing area to be erased
-        overlayCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        // Erase preview: opaque checkerboard matching the CSS grid behind the canvas
+        const rect = canvas.getBoundingClientRect();
+        const step = 8 * (overlay.width / Math.max(1, rect.width));
+        overlayCtx.fillStyle = '#ffffff';
         overlayCtx.fillRect(x - r, y - r, r * 2, r * 2);
-        const step = Math.max(8, overlay.width / 40);
-        overlayCtx.fillStyle = 'rgba(180, 180, 180, 0.45)';
-        const startX = Math.floor((x - r) / step) * step;
-        const startY = Math.floor((y - r) / step) * step;
-        for (let cy = startY; cy < y + r; cy += step) {
-          for (let cx = startX; cx < x + r; cx += step) {
-            if (((Math.round(cx / step) + Math.round(cy / step)) & 1) === 0) {
-              overlayCtx.fillRect(cx, cy, step, step);
+        overlayCtx.fillStyle = '#cccccc';
+        const startCol = Math.floor((x - r) / step);
+        const endCol = Math.ceil((x + r) / step);
+        const startRow = Math.floor((y - r) / step);
+        const endRow = Math.ceil((y + r) / step);
+        for (let row = startRow; row <= endRow; row++) {
+          for (let col = startCol; col <= endCol; col++) {
+            if (((col + row) & 1) === 0) {
+              overlayCtx.fillRect(col * step, row * step, step, step);
             }
           }
         }
