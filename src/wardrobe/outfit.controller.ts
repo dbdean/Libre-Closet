@@ -47,6 +47,7 @@ export class OutfitController {
         id: outfit.id,
         name: outfit.name,
         notes: outfit.notes,
+        selfie: outfit.selfie,
         garments: orderOutfitGarments(outfit),
       }),
     );
