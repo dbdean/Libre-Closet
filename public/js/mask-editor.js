@@ -45,6 +45,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     const undoBtn = document.getElementById('maskUndo');
     const redoBtn = document.getElementById('maskRedo');
     const cropControls = document.getElementById('maskCropControls');
+    const autoCropBtn = document.getElementById('maskCropAuto');
     const applyCropBtn = document.getElementById('maskCropApply');
     const clearCropBtn = document.getElementById('maskCropClear');
 
@@ -186,16 +187,21 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       overlayCtx.restore();
     };
 
-    const computeAutoCropRect = () => {
+    const computeAutoCropRect = (bounds = null) => {
       if (!imgWidth || !imgHeight) return null;
+      const bx = bounds ? Math.max(0, Math.floor(bounds.x)) : 0;
+      const by = bounds ? Math.max(0, Math.floor(bounds.y)) : 0;
+      const bxEnd = bounds ? Math.min(imgWidth, Math.ceil(bounds.x + bounds.size)) : imgWidth;
+      const byEnd = bounds ? Math.min(imgHeight, Math.ceil(bounds.y + bounds.size)) : imgHeight;
+
       const { data } = fullNobgCtx.getImageData(0, 0, imgWidth, imgHeight);
-      let minX = imgWidth;
-      let minY = imgHeight;
+      let minX = bxEnd;
+      let minY = byEnd;
       let maxX = -1;
       let maxY = -1;
-      for (let y = 0; y < imgHeight; y++) {
+      for (let y = by; y < byEnd; y++) {
         const rowOff = y * imgWidth * 4;
-        for (let x = 0; x < imgWidth; x++) {
+        for (let x = bx; x < bxEnd; x++) {
           if (data[rowOff + x * 4 + 3] > 10) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
@@ -204,12 +210,13 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
           }
         }
       }
-      if (maxX < minX || maxY < minY) return null;
+      if (maxX < minX || maxY < minY) return bounds ? { ...bounds } : null;
       const fgW = maxX - minX + 1;
       const fgH = maxY - minY + 1;
       const maxDim = Math.max(fgW, fgH);
       const pad = Math.round(maxDim * 0.05);
-      const side = Math.max(24, Math.min(imgWidth, imgHeight, maxDim + pad * 2));
+      const maxAllowed = bounds ? Math.min(imgWidth, imgHeight, bounds.size) : Math.min(imgWidth, imgHeight);
+      const side = Math.max(24, Math.min(maxAllowed, maxDim + pad * 2));
       const cx = minX + fgW / 2;
       const cy = minY + fgH / 2;
       const x = Math.max(0, Math.min(imgWidth - side, Math.round(cx - side / 2)));
@@ -228,9 +235,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
           overlay.width = imgWidth;
           overlay.height = imgHeight;
         }
-        if (!cropRect) {
-          cropRect = appliedCrop ? { ...appliedCrop } : computeAutoCropRect();
-        }
+        cropRect = computeAutoCropRect(appliedCrop);
         drawCropOverlay();
       } else {
         const view = appliedCrop ?? { x: 0, y: 0, size: imgWidth };
@@ -696,6 +701,10 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       }
       setMode('erase');
     };
+    const onAutoCrop = () => {
+      cropRect = computeAutoCropRect(cropRect && cropRect.size >= 24 ? cropRect : appliedCrop);
+      drawCropOverlay();
+    };
     const onClearCrop = () => {
       pushHistory();
       cropRect = null;
@@ -709,6 +718,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
     eraseBtn.addEventListener('click', onEraseClick);
     restoreBtn.addEventListener('click', onRestoreClick);
     cropBtn?.addEventListener('click', onCropClick);
+    autoCropBtn?.addEventListener('click', onAutoCrop);
     applyCropBtn?.addEventListener('click', onApplyCrop);
     clearCropBtn?.addEventListener('click', onClearCrop);
     zoomOutBtn?.addEventListener('click', onZoomOut);
@@ -741,6 +751,7 @@ export function openMaskEditor(originalFile, nobgBlob, initialCrop = null) {
       eraseBtn.removeEventListener('click', onEraseClick);
       restoreBtn.removeEventListener('click', onRestoreClick);
       cropBtn?.removeEventListener('click', onCropClick);
+      autoCropBtn?.removeEventListener('click', onAutoCrop);
       applyCropBtn?.removeEventListener('click', onApplyCrop);
       clearCropBtn?.removeEventListener('click', onClearCrop);
       zoomOutBtn?.removeEventListener('click', onZoomOut);
