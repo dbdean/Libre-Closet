@@ -550,6 +550,7 @@ export class GarmentService {
           nobgPromise = this.fileService.storeNobgVariantFromStream(
             file.file,
             photoFileName,
+            dto.crop,
           );
         } else {
           file.file.resume();
