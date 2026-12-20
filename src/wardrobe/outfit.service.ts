@@ -130,6 +130,7 @@ export class OutfitService {
     id: number,
     files: AsyncIterableIterator<MultipartFile>,
     userId?: number,
+    crop?: { x: number; y: number; size: number },
   ): Promise<Outfit> {
     let photoPromise: Promise<File> | undefined;
     let nobgPromise: Promise<void> | undefined;
@@ -146,6 +147,7 @@ export class OutfitService {
         nobgPromise = this.fileService.storeNobgVariantFromStream(
           file.file,
           selfieFileName,
+          crop,
         );
       } else {
         file.file.resume();

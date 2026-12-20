@@ -149,7 +149,7 @@
 
   {{#if canEdit}}
   <script type="module">
-    import { wireUpPhotoInput, wireUpEditMaskBtn, isBgRemovalEnabled } from '/js/background-removal.js';
+    import { wireUpPhotoInput, wireUpEditMaskBtn } from '/js/background-removal.js';
 
     const toggle = document.getElementById('bgRemovalToggle');
     const stored = localStorage.getItem('bgRemovalEnabled');
@@ -158,8 +158,6 @@
 
     toggle.addEventListener('change', () => {
       localStorage.setItem('bgRemovalEnabled', toggle.checked);
-      const editBtn = document.getElementById('editMaskBtn');
-      if (editBtn) editBtn.style.display = toggle.checked ? '' : 'none';
 
       if (toggle.checked) {
         const photoInput = document.getElementById('photoInput');
@@ -190,15 +188,12 @@
     wireUpPhotoInput();
     {{#if garment.photo}}
     wireUpEditMaskBtn('{{garment.photo.fileName}}', {{garment.id}});
-    if (!isBgRemovalEnabled()) {
-      document.getElementById('editMaskBtn')?.style.setProperty('display', 'none');
-    }
     {{/if}}
 
     document.querySelectorAll('[data-garment-photo-trigger]').forEach((el) => {
       el.addEventListener('click', () => {
         const editBtn = document.getElementById('editMaskBtn');
-        if (editBtn && editBtn.style.display !== 'none') {
+        if (editBtn) {
           editBtn.click();
         } else {
           document.getElementById('maskEditorDialog')?.showModal();

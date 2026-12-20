@@ -11,4 +11,5 @@ export interface UpdateGarmentDto {
   washingDetails?: string;
   dateAquired?: string;
   files?: AsyncIterableIterator<MultipartFile>;
+  crop?: { x: number; y: number; size: number };
 }
