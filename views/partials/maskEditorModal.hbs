@@ -1,123 +1,32 @@
-{{!-- Mask editor dialog --}}
+{{!-- Consolidated photo upload & mask editor dialog --}}
 <dialog id="maskEditorDialog" class="modal">
-  <div class="modal-box w-full max-w-lg p-4 flex flex-col gap-4">
-    <div
-      id="maskEditorSection"
-      class="flex flex-col gap-4 {{#if showPhotoForm}}{{#unless hasPhoto}}hidden{{/unless}}{{/if}}"
-    >
-      <h3 class="font-bold text-lg">{{t 'lang.MASK_EDITOR_TITLE'}}</h3>
-      {{!-- Brush & crop controls --}}
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="join">
-          <button id="maskBrushErase" type="button" class="btn btn-sm join-item">
-            {{t 'lang.MASK_BRUSH_ERASE'}}
-          </button>
-          <button id="maskBrushRestore" type="button" class="btn btn-sm join-item">
-            {{t 'lang.MASK_BRUSH_RESTORE'}}
-          </button>
-          <button id="maskBrushCrop" type="button" class="btn btn-sm join-item">
-            Crop
-          </button>
-        </div>
-        <div class="join">
-          <button id="maskUndo" type="button" class="btn btn-sm join-item" title="Undo (Ctrl+Z)" disabled>
-            &#8630;
-          </button>
-          <button id="maskRedo" type="button" class="btn btn-sm join-item" title="Redo (Ctrl+Y)" disabled>
-            &#8631;
-          </button>
-        </div>
-        <div id="maskCropControls" class="hidden flex items-center gap-2">
-          <button id="maskCropAuto" type="button" class="btn btn-outline btn-xs">
-            Auto
-          </button>
-          <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
-            Reset crop
-          </button>
-        </div>
-        <div id="maskBrushSizeWrap" class="flex flex-wrap items-center gap-2 flex-1 min-w-44">
-          <span class="text-xs text-base-content/60 shrink-0"
-            >{{t 'lang.MASK_BRUSH_SIZE'}}</span
-          >
-          <input
-            id="maskBrushSize"
-            type="range"
-            min="4"
-            max="80"
-            value="20"
-            class="range range-xs flex-1 min-w-20"
-          />
-          <div class="join shrink-0">
-            <button id="maskZoomOut" type="button" class="btn btn-xs join-item" title="Zoom out">&minus;</button>
-            <button id="maskZoomReset" type="button" class="btn btn-xs join-item" title="Reset zoom">100%</button>
-            <button id="maskZoomIn" type="button" class="btn btn-xs join-item" title="Zoom in">+</button>
-          </div>
-          <button id="maskAutoBgBtn" type="button" class="btn btn-outline btn-xs shrink-0 hidden" title="Run automatic background removal">
-            Auto Remove BG
-          </button>
-        </div>
-      </div>
-      <div id="maskScrollWrap" class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
-        <div id="maskCanvasWrap" class="relative block mx-auto" style="width: 100%;">
-          <canvas
-            id="maskEditorCanvas"
-            class="block w-full h-auto cursor-crosshair"
-            style="
-              background-image:
-                linear-gradient(45deg, #cccccc 25%, transparent 25%),
-                linear-gradient(-45deg, #cccccc 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, #cccccc 75%),
-                linear-gradient(-45deg, transparent 75%, #cccccc 75%);
-              background-size: 16px 16px;
-              background-position:
-                0 0,
-                0 8px,
-                8px -8px,
-                -8px 0px;
-              background-color: #ffffff;
-              touch-action: none;
-            "
-          ></canvas>
-          <canvas
-            id="maskCropOverlay"
-            class="absolute inset-0 w-full h-full pointer-events-none"
-          ></canvas>
-          <button
-            id="maskCropApply"
-            type="button"
-            class="btn btn-primary btn-xs absolute z-20 hidden shadow-md"
-          >
-            Apply
-          </button>
-        </div>
-      </div>
-      <div class="modal-action mt-0">
-        <button id="maskEditorSkip" class="btn btn-ghost btn-sm">
-          {{t 'lang.MASK_EDITOR_SKIP'}}
+  <div class="modal-box w-full max-w-lg p-4 flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="font-bold text-lg">
+        {{#if showPhotoForm}}
+          {{#if hasPhoto}}
+            {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}
+          {{else}}
+            {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+          {{/if}}
+        {{else}}
+          {{t 'lang.MASK_EDITOR_TITLE'}}
+        {{/if}}
+      </h3>
+      <form method="dialog">
+        <button
+          type="submit"
+          class="btn btn-ghost btn-sm btn-circle"
+          aria-label="Close"
+        >
+          &#10005;
         </button>
-        <button id="maskEditorAccept" class="btn btn-primary btn-sm">
-          {{t 'lang.MASK_EDITOR_ACCEPT'}}
-        </button>
-      </div>
+      </form>
     </div>
-    <canvas
-      id="maskTouchLoupe"
-      width="320"
-      height="320"
-      class="fixed z-50 pointer-events-none hidden rounded-full border-2 border-base-content/70 shadow-xl"
-      style="width: 160px; height: 160px;"
-    ></canvas>
+
     {{#if showPhotoForm}}
-    {{#if hasPhoto}}
-    <div class="divider my-0 text-xs text-base-content/50">
-      {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}
-    </div>
-    {{else}}
-    <h3 class="font-bold text-lg">
-      {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
-    </h3>
-    {{/if}}
     <form
+      id="photoUploadForm"
       {{#if outfit}}
       hx-post="/outfits/{{outfit.id}}/selfie"
       {{else}}
@@ -179,13 +88,7 @@
             />
           </svg>
         </button>
-        <button id="photoBtn" class="btn btn-neutral btn-sm" disabled>
-          {{#if outfit}}
-            {{#if hasPhoto}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.ADD_SELFIE'}}{{/if}}
-          {{else}}
-            {{#if hasPhoto}}{{t 'lang.UPDATE_PHOTO'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
-          {{/if}}
-        </button>
+        <button id="photoBtn" type="submit" class="hidden" disabled></button>
         <span
           id="loading"
           class="htmx-indicator loading loading-ring loading-sm"
@@ -222,6 +125,131 @@
       </div>
     </form>
     {{/if}}
+
+    <div
+      id="maskEditorSection"
+      class="flex flex-col gap-3 {{#if showPhotoForm}}{{#unless hasPhoto}}hidden{{/unless}}{{/if}}"
+    >
+      {{!-- Brush, history, zoom & crop controls --}}
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="join">
+          <button id="maskBrushErase" type="button" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_ERASE'}}
+          </button>
+          <button id="maskBrushRestore" type="button" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_RESTORE'}}
+          </button>
+          <button id="maskBrushCrop" type="button" class="btn btn-sm join-item">
+            Crop
+          </button>
+        </div>
+        <div class="join">
+          <button id="maskUndo" type="button" class="btn btn-sm join-item" title="Undo (Ctrl+Z)" disabled>
+            &#8630;
+          </button>
+          <button id="maskRedo" type="button" class="btn btn-sm join-item" title="Redo (Ctrl+Y)" disabled>
+            &#8631;
+          </button>
+        </div>
+        <div id="maskCropControls" class="hidden flex items-center gap-2">
+          <button id="maskCropAuto" type="button" class="btn btn-outline btn-xs">
+            Auto
+          </button>
+          <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
+            Reset crop
+          </button>
+        </div>
+        <div class="join shrink-0 ml-auto">
+          <button id="maskZoomOut" type="button" class="btn btn-xs join-item" title="Zoom out">&minus;</button>
+          <button id="maskZoomReset" type="button" class="btn btn-xs join-item" title="Reset zoom">100%</button>
+          <button id="maskZoomIn" type="button" class="btn btn-xs join-item" title="Zoom in">+</button>
+        </div>
+        <button id="maskAutoBgBtn" type="button" class="btn btn-outline btn-xs shrink-0 hidden" title="Run automatic background removal">
+          Auto Remove BG
+        </button>
+      </div>
+
+      <div class="relative">
+        <div id="maskScrollWrap" class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
+          <div id="maskCanvasWrap" class="relative block mx-auto" style="width: 100%;">
+            <canvas
+              id="maskEditorCanvas"
+              class="block w-full h-auto cursor-crosshair"
+              style="
+                background-image:
+                  linear-gradient(45deg, #cccccc 25%, transparent 25%),
+                  linear-gradient(-45deg, #cccccc 25%, transparent 25%),
+                  linear-gradient(45deg, transparent 75%, #cccccc 75%),
+                  linear-gradient(-45deg, transparent 75%, #cccccc 75%);
+                background-size: 16px 16px;
+                background-position:
+                  0 0,
+                  0 8px,
+                  8px -8px,
+                  -8px 0px;
+                background-color: #ffffff;
+                touch-action: none;
+              "
+            ></canvas>
+            <canvas
+              id="maskCropOverlay"
+              class="absolute inset-0 w-full h-full pointer-events-none"
+            ></canvas>
+            <button
+              id="maskCropApply"
+              type="button"
+              class="btn btn-primary btn-xs absolute z-20 hidden shadow-md"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+        {{!-- Floating touch-friendly brush size slider over the canvas --}}
+        <div
+          id="maskBrushSizeWrap"
+          class="pointer-events-none absolute bottom-2 inset-x-2 z-20 flex justify-center"
+        >
+          <div
+            class="pointer-events-auto flex items-center gap-2.5 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md rounded-full px-3.5 py-2 w-full max-w-xs"
+            style="touch-action: pan-x;"
+          >
+            <span class="text-xs font-medium text-base-content/70 shrink-0"
+              >{{t 'lang.MASK_BRUSH_SIZE'}}</span
+            >
+            <input
+              id="maskBrushSize"
+              type="range"
+              min="4"
+              max="80"
+              value="20"
+              class="range range-sm flex-1 min-w-24"
+            />
+            <span
+              id="maskBrushSizeValue"
+              class="text-xs tabular-nums text-base-content/70 w-6 text-right shrink-0"
+              >20</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-action mt-0">
+        <button id="maskEditorSkip" type="button" class="btn btn-ghost btn-sm">
+          {{t 'lang.MASK_EDITOR_SKIP'}}
+        </button>
+        <button id="maskEditorAccept" type="button" class="btn btn-primary btn-sm">
+          {{t 'lang.MASK_EDITOR_ACCEPT'}}
+        </button>
+      </div>
+    </div>
+
+    <canvas
+      id="maskTouchLoupe"
+      width="320"
+      height="320"
+      class="fixed z-50 pointer-events-none hidden rounded-full border-2 border-base-content/70 shadow-xl"
+      style="width: 160px; height: 160px;"
+    ></canvas>
   </div>
   <form method="dialog" class="modal-backdrop">
     <button>close</button>

@@ -13,4 +13,5 @@ export interface UpdateGarmentDto {
   archiveReason?: string;
   tags?: string | string[];
   files?: AsyncIterableIterator<MultipartFile>;
+  crop?: { x: number; y: number; size: number };
 }

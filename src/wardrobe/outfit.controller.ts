@@ -236,11 +236,13 @@ export class OutfitController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
+    @Query('crop') cropParam: string | undefined,
   ) {
     await this.outfitService.updateSelfie(
       id,
       req.files({ limits: { files: 2 } }),
       this.userId(req),
+      parseSquareCropParam(cropParam),
     );
     reply.header('HX-Redirect', `/outfits/${id}?selfieSaved=1`);
     return reply.send();
