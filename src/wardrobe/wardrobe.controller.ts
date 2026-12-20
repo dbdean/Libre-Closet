@@ -409,6 +409,7 @@ export class WardrobeController {
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @Query('ownerId') ownerId: string | undefined,
+    @Query('crop') cropParam: string | undefined,
   ) {
     const userId = this.userId(req);
     const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
@@ -420,7 +421,10 @@ export class WardrobeController {
 
     await this.garmentService.update(
       id,
-      { files: req.files({ limits: { files: 2 } }) },
+      {
+        files: req.files({ limits: { files: 2 } }),
+        crop: parseSquareCropParam(cropParam),
+      },
       viewOwner ?? userId,
       userId,
     );
