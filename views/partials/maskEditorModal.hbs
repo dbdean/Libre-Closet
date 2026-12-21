@@ -196,6 +196,9 @@
             class="pointer-events-auto flex flex-col items-center gap-1.5 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md rounded-full py-2.5 px-1.5"
             style="touch-action: pan-y;"
           >
+            <span class="text-[10px] font-medium text-base-content/60 leading-none"
+              >Brush</span
+            >
             <span
               id="maskBrushSizeValue"
               class="text-[11px] font-medium tabular-nums text-base-content/70 leading-none"
@@ -207,6 +210,7 @@
               min="4"
               max="80"
               value="20"
+              aria-label="Brush size"
               class="range range-sm h-36 w-6"
               style="writing-mode: vertical-lr; direction: rtl; touch-action: pan-y;"
             />
@@ -215,13 +219,16 @@
         {{!-- Floating brush size indicator shown while adjusting brush size --}}
         <div
           id="maskBrushSizePreview"
-          class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+          class="hidden pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2"
         >
           <div
             id="maskBrushSizePreviewRing"
             class="rounded-full border-2 bg-base-100/15 shadow-sm"
             style="width: 40px; height: 40px; border-color: #ef4444;"
           ></div>
+          <span class="badge badge-sm bg-base-100/90 border border-base-300 shadow-sm text-xs font-medium">
+            Brush size: <span id="maskBrushSizePreviewValue">20</span>
+          </span>
         </div>
         {{!-- Processing overlay over the photo so user doesn't edit before mask is ready --}}
         <div
