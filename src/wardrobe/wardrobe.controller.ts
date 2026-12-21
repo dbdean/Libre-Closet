@@ -429,6 +429,28 @@ export class WardrobeController {
     return reply.send();
   }
 
+  @Delete(':id/photo')
+  @HttpCode(200)
+  async removePhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Query('ownerId') ownerId: string | undefined,
+  ) {
+    const userId = this.userId(req);
+    const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
+
+    if (userId != null && viewOwner != null && viewOwner !== userId) {
+      const canManage = await this.shareService.canManage(userId, viewOwner);
+      if (!canManage) throw new ForbiddenException();
+    }
+
+    await this.garmentService.removePhoto(id, viewOwner ?? userId, userId);
+    const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
+    reply.header('HX-Redirect', `/wardrobe/${id}${redirectSuffix}`);
+    return reply.send();
+  }
+
   @Post(':id/archive')
   async archive(
     @Param('id', ParseIntPipe) id: number,

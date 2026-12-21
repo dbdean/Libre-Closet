@@ -330,6 +330,17 @@ export class GarmentService {
     return garment;
   }
 
+  async removePhoto(
+    id: number,
+    userId?: number,
+    requestingUserId?: number,
+  ): Promise<void> {
+    const garment = await this.findOne(id, requestingUserId, userId);
+    await this.deleteOldPhoto(garment);
+    garment.photo = undefined;
+    await this.garmentRepository.getEntityManager().flush();
+  }
+
   private async deleteOldPhoto(garment: Garment) {
     const oldFileName = garment.photo?.fileName;
     if (oldFileName) {
