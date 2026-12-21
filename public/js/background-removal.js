@@ -88,7 +88,7 @@ const squarePadBlob = async (blob) => {
     height,
   );
   bitmap.close();
-  return canvas.convertToBlob({ type: 'image/png' });
+  return canvas.convertToBlob({ type: 'image/webp', quality: 0.95 });
 };
 
 let mod = await import('/modules/background-removal/index.mjs');
@@ -138,11 +138,24 @@ export const wireUpPhotoInput = async () => {
     if (!file) return;
 
     const runId = ++activeUploadRunId;
-    const squareBlob = await squarePadBlob(file);
-    if (runId !== activeUploadRunId) return;
+    const dialog = document.getElementById('maskEditorDialog');
+    const section = document.getElementById('maskEditorSection');
+    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    if (dialog && !dialog.open) dialog.showModal();
+    if (bgStatus) bgStatus.classList.remove('hidden');
+    if (bgStatusText) {
+      bgStatusText.textContent = bgStatus?.dataset.textDecoding || 'Loading image…';
+    }
+    if (bgStatusHint) bgStatusHint.textContent = '';
 
-    const squareFile = new File([squareBlob], file.name || 'photo.png', {
-      type: 'image/png',
+    const squareBlob = await squarePadBlob(file);
+    if (runId !== activeUploadRunId || (dialog && !dialog.open)) {
+      if (bgStatus) bgStatus.classList.add('hidden');
+      return;
+    }
+
+    const squareFile = new File([squareBlob], file.name || 'photo.webp', {
+      type: 'image/webp',
     });
 
     const autoMask = isBgRemovalEnabled();
@@ -275,14 +288,42 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
 
   btn.addEventListener('click', async () => {
     btn.disabled = true;
+    const dialog = document.getElementById('maskEditorDialog');
+    const section = document.getElementById('maskEditorSection');
+    const canvas = document.getElementById('maskEditorCanvas');
+    const bgStatus = document.getElementById('bgStatus');
+    const bgStatusText = document.getElementById('bgStatusText');
+    const bgStatusHint = document.getElementById('bgStatusHint');
+
+    // Open the dialog immediately with a loading overlay so the tap feels instant.
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    if (bgStatusText) {
+      bgStatusText.textContent = bgStatus?.dataset.textDecoding || 'Loading image…';
+    }
+    if (bgStatusHint) bgStatusHint.textContent = '';
+    if (bgStatus) bgStatus.classList.remove('hidden');
+    if (dialog && !dialog.open) dialog.showModal();
+
+    let aborted = false;
+    const onEarlyClose = () => {
+      aborted = true;
+    };
+    dialog?.addEventListener('close', onEarlyClose, { once: true });
+
     try {
       const [origResp, nobgResp, cropResp] = await Promise.all([
         fetch(`/file/${fileName}`),
         fetch(`/file/nobg-full/${fileName}`, { cache: 'no-store' }),
         fetch(`/file/crop/${fileName}`, { cache: 'no-store' }).catch(() => null),
       ]);
-      const origBlob = await origResp.blob();
-      const nobgBlob = await nobgResp.blob();
+      const [origBlob, nobgBlob] = await Promise.all([
+        origResp.blob(),
+        nobgResp.blob(),
+      ]);
       let initialCrop = null;
       if (cropResp?.ok) {
         initialCrop = await cropResp.json().catch(() => null);
@@ -291,7 +332,12 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
       // Square-pad the original to match the layout used during initial upload,
       // so the restore brush samples from the correct pixel positions.
       const squaredBlob = await squarePadBlob(origBlob);
-      const squaredFile = new File([squaredBlob], fileName, { type: 'image/png' });
+      if (aborted) return;
+
+      dialog?.removeEventListener('close', onEarlyClose);
+      if (bgStatus) bgStatus.classList.add('hidden');
+
+      const squaredFile = new File([squaredBlob], fileName, { type: 'image/webp' });
 
       const editedBlob = await openMaskEditor(
         squaredFile,
@@ -324,6 +370,8 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
     } catch (err) {
       console.warn('[edit-mask] Failed:', err);
     } finally {
+      dialog?.removeEventListener('close', onEarlyClose);
+      if (bgStatus) bgStatus.classList.add('hidden');
       btn.disabled = false;
     }
   });
