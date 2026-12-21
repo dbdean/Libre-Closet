@@ -62,6 +62,7 @@ export function openMaskEditor(
     const sizeValueEl = document.getElementById('maskBrushSizeValue');
     const sizePreview = document.getElementById('maskBrushSizePreview');
     const sizePreviewRing = document.getElementById('maskBrushSizePreviewRing');
+    const sizePreviewValue = document.getElementById('maskBrushSizePreviewValue');
     const scrollWrap = document.getElementById('maskScrollWrap');
     const canvasWrap = document.getElementById('maskCanvasWrap');
     const zoomOutBtn = document.getElementById('maskZoomOut');
@@ -134,6 +135,7 @@ export function openMaskEditor(
       sizePreviewRing.style.width = `${diameter}px`;
       sizePreviewRing.style.height = `${diameter}px`;
       sizePreviewRing.style.borderColor = brushMode === 'restore' ? '#22c55e' : '#ef4444';
+      if (sizePreviewValue) sizePreviewValue.textContent = String(brushRadius);
       sizePreview.classList.remove('hidden');
       if (autoHideMs > 0) {
         sizePreviewTimer = setTimeout(() => {
