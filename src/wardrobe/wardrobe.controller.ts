@@ -45,6 +45,13 @@ export class WardrobeController {
     return (req['user'] as Payload | undefined)?.userId;
   }
 
+  private colorOptions(i18n: I18nContext) {
+    return (Object.values(GarmentColor) as string[]).map((value) => ({
+      value,
+      label: this.garmentService.resolveColorLabel(value, i18n),
+    }));
+  }
+
   @Get()
   @Render('wardrobe/index')
   async index(
@@ -131,7 +138,8 @@ export class WardrobeController {
     return {
       garments,
       availableCategories,
-      colors: Object.values(GarmentColor),
+      colors: this.colorOptions(i18n),
+      colorValues: Object.values(GarmentColor),
       availableSizes: filters.sizes,
       archiveReasons,
       activeArchiveReasonLabel,
@@ -139,6 +147,9 @@ export class WardrobeController {
       activeTags,
       activeTagKeys: activeTags.map((t) => t.raw),
       search: query,
+      searchColorLabel: query.color
+        ? this.garmentService.resolveColorLabel(query.color, i18n)
+        : null,
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
       canEdit,
@@ -368,7 +379,8 @@ export class WardrobeController {
       isOwnGarment,
       tagGroups: filters.tagGroups,
       categories,
-      colors: colorEnumValues,
+      colors: this.colorOptions(i18n),
+      colorValues: colorEnumValues,
       customColors,
       archiveReasons: this.buildArchiveReasons(i18n),
       viewOwner: viewOwner ?? null,
@@ -419,7 +431,8 @@ export class WardrobeController {
       isClone: true,
       cloneName: garment.name ? `${garment.name} (cloned)` : undefined,
       categories,
-      colors: Object.values(GarmentColor),
+      colors: this.colorOptions(i18n),
+      colorValues: Object.values(GarmentColor),
       viewOwner: viewOwner ?? null,
     };
   }
@@ -538,6 +551,28 @@ export class WardrobeController {
     const params = new URLSearchParams({ photoSaved: '1' });
     if (viewOwner) params.set('ownerId', String(viewOwner));
     reply.header('HX-Redirect', `/wardrobe/${id}?${params}`);
+    return reply.send();
+  }
+
+  @Delete(':id/photo')
+  @HttpCode(200)
+  async removePhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Query('ownerId') ownerId: string | undefined,
+  ) {
+    const userId = this.userId(req);
+    const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
+
+    if (userId != null && viewOwner != null && viewOwner !== userId) {
+      const canManage = await this.shareService.canManage(userId, viewOwner);
+      if (!canManage) throw new ForbiddenException();
+    }
+
+    await this.garmentService.removePhoto(id, viewOwner ?? userId, userId);
+    const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
+    reply.header('HX-Redirect', `/wardrobe/${id}${redirectSuffix}`);
     return reply.send();
   }
 
