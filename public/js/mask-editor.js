@@ -359,6 +359,12 @@ export function openMaskEditor(
         const y = Math.max(0, Math.min(imgHeight - size, Math.round(initialCrop.y * imgHeight)));
         appliedCrop = { x, y, size };
         cropRect = { x, y, size };
+      } else if (nobgBlob !== originalFile) {
+        const autoCrop = computeAutoCropRect();
+        if (autoCrop && autoCrop.size >= 16) {
+          appliedCrop = autoCrop;
+          cropRect = { ...autoCrop };
+        }
       }
 
       syncCanvasView();
