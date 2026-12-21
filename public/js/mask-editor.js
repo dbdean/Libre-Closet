@@ -1013,6 +1013,13 @@ export function openMaskEditor(
             pushHistory();
             fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
             fullNobgCtx.drawImage(img, 0, 0, imgWidth, imgHeight);
+            if (!appliedCrop) {
+              const autoCrop = computeAutoCropRect();
+              if (autoCrop && autoCrop.size >= 16) {
+                appliedCrop = autoCrop;
+                cropRect = { ...autoCrop };
+              }
+            }
             syncCanvasView();
           } finally {
             URL.revokeObjectURL(url);
@@ -1126,6 +1133,13 @@ export function openMaskEditor(
             pushHistory();
             fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
             fullNobgCtx.drawImage(img, 0, 0, imgWidth, imgHeight);
+            if (!appliedCrop) {
+              const autoCrop = computeAutoCropRect();
+              if (autoCrop && autoCrop.size >= 16) {
+                appliedCrop = autoCrop;
+                cropRect = { ...autoCrop };
+              }
+            }
             syncCanvasView();
           } finally {
             URL.revokeObjectURL(url);

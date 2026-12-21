@@ -103,26 +103,6 @@
         />
         <span class="text-sm">{{t 'lang.BG_REMOVAL_TOGGLE'}}</span>
       </label>
-      <div
-        id="bgStatus"
-        class="hidden flex flex-col gap-1 text-sm text-base-content/60"
-        data-text-default="{{t 'lang.REMOVING_BACKGROUND'}}"
-        data-text-downloading="{{t 'lang.BG_STAGE_DOWNLOADING'}}"
-        data-text-decoding="{{t 'lang.BG_STAGE_DECODING'}}"
-        data-text-inference="{{t 'lang.BG_STAGE_INFERENCE'}}"
-        data-text-mask="{{t 'lang.BG_STAGE_MASK'}}"
-        data-text-encoding="{{t 'lang.BG_STAGE_ENCODING'}}"
-        data-text-hint-typical="{{t 'lang.BG_HINT_TYPICAL_DURATION'}}"
-        data-text-hint-slow="{{t 'lang.BG_HINT_STILL_WORKING'}}"
-      >
-        <div class="flex items-center gap-2">
-          <span class="loading loading-spinner loading-xs"></span>
-          <span id="bgStatusText">{{t 'lang.REMOVING_BACKGROUND'}}</span>
-        </div>
-        <span id="bgStatusHint" class="text-xs opacity-80"
-          >{{t 'lang.BG_HINT_TYPICAL_DURATION'}}</span
-        >
-      </div>
     </form>
     {{/if}}
 
@@ -228,6 +208,29 @@
               id="maskBrushSizeValue"
               class="text-xs tabular-nums text-base-content/70 w-6 text-right shrink-0"
               >20</span
+            >
+          </div>
+        </div>
+        {{!-- Processing overlay over the photo so user doesn't edit before mask is ready --}}
+        <div
+          id="bgStatus"
+          class="hidden absolute inset-0 z-30 flex items-center justify-center bg-base-100/60 backdrop-blur-[2px] rounded-box p-4"
+          data-text-default="{{t 'lang.REMOVING_BACKGROUND'}}"
+          data-text-downloading="{{t 'lang.BG_STAGE_DOWNLOADING'}}"
+          data-text-decoding="{{t 'lang.BG_STAGE_DECODING'}}"
+          data-text-inference="{{t 'lang.BG_STAGE_INFERENCE'}}"
+          data-text-mask="{{t 'lang.BG_STAGE_MASK'}}"
+          data-text-encoding="{{t 'lang.BG_STAGE_ENCODING'}}"
+          data-text-hint-typical="{{t 'lang.BG_HINT_TYPICAL_DURATION'}}"
+          data-text-hint-slow="{{t 'lang.BG_HINT_STILL_WORKING'}}"
+        >
+          <div class="flex flex-col items-center gap-1.5 text-center bg-base-100/95 border border-base-300 shadow-lg rounded-xl px-4 py-3 max-w-xs">
+            <div class="flex items-center gap-2 text-sm font-medium">
+              <span class="loading loading-spinner loading-sm"></span>
+              <span id="bgStatusText">{{t 'lang.REMOVING_BACKGROUND'}}</span>
+            </div>
+            <span id="bgStatusHint" class="text-xs text-base-content/70"
+              >{{t 'lang.BG_HINT_TYPICAL_DURATION'}}</span
             >
           </div>
         </div>
