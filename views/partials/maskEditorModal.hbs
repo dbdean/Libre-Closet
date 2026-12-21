@@ -204,16 +204,18 @@
               class="text-[11px] font-medium tabular-nums text-base-content/70 leading-none"
               >20</span
             >
-            <input
-              id="maskBrushSize"
-              type="range"
-              min="4"
-              max="80"
-              value="20"
-              aria-label="Brush size"
-              class="range range-sm h-36 w-6"
-              style="writing-mode: vertical-lr; direction: rtl; touch-action: pan-y;"
-            />
+            <div class="w-6 h-36 flex items-center justify-center">
+              <input
+                id="maskBrushSize"
+                type="range"
+                min="4"
+                max="80"
+                value="20"
+                aria-label="Brush size"
+                class="range range-sm w-36 shrink-0"
+                style="transform: rotate(-90deg); touch-action: none;"
+              />
+            </div>
           </div>
         </div>
         {{!-- Floating brush size indicator shown while adjusting brush size --}}
