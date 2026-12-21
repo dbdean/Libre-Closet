@@ -60,13 +60,14 @@ export function openMaskEditor(
     const sizeWrap = document.getElementById('maskBrushSizeWrap');
     const sizeInput = document.getElementById('maskBrushSize');
     const sizeValueEl = document.getElementById('maskBrushSizeValue');
+    const sizePreview = document.getElementById('maskBrushSizePreview');
+    const sizePreviewRing = document.getElementById('maskBrushSizePreviewRing');
     const scrollWrap = document.getElementById('maskScrollWrap');
     const canvasWrap = document.getElementById('maskCanvasWrap');
     const zoomOutBtn = document.getElementById('maskZoomOut');
     const zoomResetBtn = document.getElementById('maskZoomReset');
     const zoomInBtn = document.getElementById('maskZoomIn');
     const undoBtn = document.getElementById('maskUndo');
-    const redoBtn = document.getElementById('maskRedo');
     const autoBgBtn = document.getElementById('maskAutoBgBtn');
     const cropControls = document.getElementById('maskCropControls');
     const autoCropBtn = document.getElementById('maskCropAuto');
@@ -79,8 +80,8 @@ export function openMaskEditor(
     let pinchState = null;
     let lastPaintPos = null;
     let pendingTouchStroke = null;
+    let sizePreviewTimer = null;
     const undoStack = [];
-    const redoStack = [];
     const MAX_HISTORY = 40;
     const BRUSH_COALESCE_MS = 1500;
     let lastBrushEndTime = 0;
@@ -88,7 +89,6 @@ export function openMaskEditor(
 
     const updateHistoryBtns = () => {
       if (undoBtn) undoBtn.disabled = undoStack.length === 0;
-      if (redoBtn) redoBtn.disabled = redoStack.length === 0;
     };
 
     const pushHistory = (isBrush = false) => {
@@ -107,7 +107,6 @@ export function openMaskEditor(
         appliedCrop: appliedCrop ? { ...appliedCrop } : null,
       });
       if (undoStack.length > MAX_HISTORY) undoStack.shift();
-      redoStack.length = 0;
       updateHistoryBtns();
     };
 
@@ -121,22 +120,35 @@ export function openMaskEditor(
 
     const doUndo = () => {
       if (undoStack.length === 0) return;
-      redoStack.push({
-        imageData: fullNobgCtx.getImageData(0, 0, imgWidth, imgHeight),
-        appliedCrop: appliedCrop ? { ...appliedCrop } : null,
-      });
       restoreSnapshot(undoStack.pop());
       updateHistoryBtns();
     };
 
-    const doRedo = () => {
-      if (redoStack.length === 0) return;
-      undoStack.push({
-        imageData: fullNobgCtx.getImageData(0, 0, imgWidth, imgHeight),
-        appliedCrop: appliedCrop ? { ...appliedCrop } : null,
-      });
-      restoreSnapshot(redoStack.pop());
-      updateHistoryBtns();
+    const showBrushSizePreview = (autoHideMs = 0) => {
+      if (!sizePreview || !sizePreviewRing || brushMode === 'crop') return;
+      if (sizePreviewTimer) {
+        clearTimeout(sizePreviewTimer);
+        sizePreviewTimer = null;
+      }
+      const diameter = Math.max(8, brushRadius * 2);
+      sizePreviewRing.style.width = `${diameter}px`;
+      sizePreviewRing.style.height = `${diameter}px`;
+      sizePreviewRing.style.borderColor = brushMode === 'restore' ? '#22c55e' : '#ef4444';
+      sizePreview.classList.remove('hidden');
+      if (autoHideMs > 0) {
+        sizePreviewTimer = setTimeout(() => {
+          sizePreview.classList.add('hidden');
+          sizePreviewTimer = null;
+        }, autoHideMs);
+      }
+    };
+
+    const hideBrushSizePreview = () => {
+      if (sizePreviewTimer) {
+        clearTimeout(sizePreviewTimer);
+        sizePreviewTimer = null;
+      }
+      sizePreview?.classList.add('hidden');
     };
 
     const applyZoom = (z, anchorClientX, anchorClientY) => {
@@ -730,13 +742,9 @@ export function openMaskEditor(
         clearBrushPreview();
         canvas.style.cursor = 'grab';
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
-        if (e.shiftKey) doRedo();
-        else doUndo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        doRedo();
+        doUndo();
       }
     };
     const onKeyUp = (e) => {
@@ -933,6 +941,7 @@ export function openMaskEditor(
       if (mode === 'crop') {
         applyZoom(1);
         hideTouchLoupe();
+        hideBrushSizePreview();
       }
       canvas.style.cursor = mode === 'crop' ? 'crosshair' : 'none';
       syncCanvasView();
@@ -955,6 +964,7 @@ export function openMaskEditor(
         brushRadius = Math.max(min, Math.min(max, brushRadius + delta));
         sizeInput.value = String(brushRadius);
         if (sizeValueEl) sizeValueEl.textContent = String(brushRadius);
+        showBrushSizePreview(600);
         const pos = toCanvasPos(e.clientX, e.clientY);
         drawBrushPreview(pos.x, pos.y, pos.r);
       }
@@ -992,7 +1002,10 @@ export function openMaskEditor(
     const onSizeChange = () => {
       brushRadius = Number(sizeInput.value);
       if (sizeValueEl) sizeValueEl.textContent = String(brushRadius);
+      showBrushSizePreview();
     };
+    const onSizeStart = () => showBrushSizePreview();
+    const onSizeEnd = () => hideBrushSizePreview();
     const onAutoBgClick = async () => {
       if (!onAutoRemoveBg || !autoBgBtn || !imgWidth || !imgHeight) return;
       const origLabel = autoBgBtn.textContent;
@@ -1040,12 +1053,17 @@ export function openMaskEditor(
     applyCropBtn?.addEventListener('click', onApplyCrop);
     clearCropBtn?.addEventListener('click', onClearCrop);
     undoBtn?.addEventListener('click', doUndo);
-    redoBtn?.addEventListener('click', doRedo);
     if (autoBgBtn) {
       autoBgBtn.classList.toggle('hidden', !onAutoRemoveBg);
       autoBgBtn.addEventListener('click', onAutoBgClick);
     }
     sizeInput.addEventListener('input', onSizeChange);
+    sizeInput.addEventListener('pointerdown', onSizeStart);
+    sizeInput.addEventListener('touchstart', onSizeStart, { passive: true });
+    sizeInput.addEventListener('pointerup', onSizeEnd);
+    sizeInput.addEventListener('touchend', onSizeEnd);
+    sizeInput.addEventListener('touchcancel', onSizeEnd);
+    sizeInput.addEventListener('blur', onSizeEnd);
 
     brushRadius = Number(sizeInput.value);
     if (sizeValueEl) sizeValueEl.textContent = String(brushRadius);
@@ -1082,13 +1100,18 @@ export function openMaskEditor(
       zoomInBtn?.removeEventListener('click', onZoomIn);
       zoomResetBtn?.removeEventListener('click', onZoomReset);
       undoBtn?.removeEventListener('click', doUndo);
-      redoBtn?.removeEventListener('click', doRedo);
       autoBgBtn?.removeEventListener('click', onAutoBgClick);
       autoBgBtn?.classList.add('hidden');
       if (autoBgBtn) autoBgBtn.disabled = false;
       acceptBtn.disabled = false;
       canvas.removeEventListener('wheel', onWheel);
       sizeInput.removeEventListener('input', onSizeChange);
+      sizeInput.removeEventListener('pointerdown', onSizeStart);
+      sizeInput.removeEventListener('touchstart', onSizeStart);
+      sizeInput.removeEventListener('pointerup', onSizeEnd);
+      sizeInput.removeEventListener('touchend', onSizeEnd);
+      sizeInput.removeEventListener('touchcancel', onSizeEnd);
+      sizeInput.removeEventListener('blur', onSizeEnd);
       acceptBtn.removeEventListener('click', onAccept);
       skipBtn.removeEventListener('click', onSkip);
       if (overlay && overlayCtx) {
@@ -1096,6 +1119,7 @@ export function openMaskEditor(
       }
       applyCropBtn?.classList.add('hidden');
       hideTouchLoupe();
+      hideBrushSizePreview();
       applyZoom(1);
       if (!keepOpen && dialog.open) dialog.close();
     };

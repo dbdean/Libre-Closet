@@ -123,14 +123,6 @@
             Crop
           </button>
         </div>
-        <div class="join">
-          <button id="maskUndo" type="button" class="btn btn-sm join-item" title="Undo (Ctrl+Z)" disabled>
-            &#8630;
-          </button>
-          <button id="maskRedo" type="button" class="btn btn-sm join-item" title="Redo (Ctrl+Y)" disabled>
-            &#8631;
-          </button>
-        </div>
         <div id="maskCropControls" class="hidden flex items-center gap-2">
           <button id="maskCropAuto" type="button" class="btn btn-outline btn-xs">
             Auto
@@ -184,17 +176,30 @@
             </button>
           </div>
         </div>
-        {{!-- Floating touch-friendly brush size slider over the canvas --}}
+        {{!-- Undo button at top-right of the canvas --}}
+        <button
+          id="maskUndo"
+          type="button"
+          class="btn btn-sm btn-circle absolute top-2 right-2 z-20 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md"
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          disabled
+        >
+          &#8630;
+        </button>
+        {{!-- Vertical touch-friendly brush size slider to the right of the canvas --}}
         <div
           id="maskBrushSizeWrap"
-          class="pointer-events-none absolute bottom-2 inset-x-2 z-20 flex justify-center"
+          class="pointer-events-none absolute right-2 top-12 bottom-2 z-20 flex items-center"
         >
           <div
-            class="pointer-events-auto flex items-center gap-2.5 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md rounded-full px-3.5 py-2 w-full max-w-xs"
-            style="touch-action: pan-x;"
+            class="pointer-events-auto flex flex-col items-center gap-1.5 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md rounded-full py-2.5 px-1.5"
+            style="touch-action: pan-y;"
           >
-            <span class="text-xs font-medium text-base-content/70 shrink-0"
-              >{{t 'lang.MASK_BRUSH_SIZE'}}</span
+            <span
+              id="maskBrushSizeValue"
+              class="text-[11px] font-medium tabular-nums text-base-content/70 leading-none"
+              >20</span
             >
             <input
               id="maskBrushSize"
@@ -202,14 +207,21 @@
               min="4"
               max="80"
               value="20"
-              class="range range-sm flex-1 min-w-24"
+              class="range range-sm h-36 w-6"
+              style="writing-mode: vertical-lr; direction: rtl; touch-action: pan-y;"
             />
-            <span
-              id="maskBrushSizeValue"
-              class="text-xs tabular-nums text-base-content/70 w-6 text-right shrink-0"
-              >20</span
-            >
           </div>
+        </div>
+        {{!-- Floating brush size indicator shown while adjusting brush size --}}
+        <div
+          id="maskBrushSizePreview"
+          class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+        >
+          <div
+            id="maskBrushSizePreviewRing"
+            class="rounded-full border-2 bg-base-100/15 shadow-sm"
+            style="width: 40px; height: 40px; border-color: #ef4444;"
+          ></div>
         </div>
         {{!-- Processing overlay over the photo so user doesn't edit before mask is ready --}}
         <div
