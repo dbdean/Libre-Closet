@@ -110,7 +110,7 @@
     {{/if}}
     {{#each activeTags}}
     <a href="{{this.removeUrl}}"
-      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      class="badge badge-primary badge-sm gap-1 cursor-pointer no-underline">
       {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
     </a>
     {{/each}}
@@ -218,7 +218,7 @@
           <input type="checkbox" name="modal-tag"
             value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
             class="hidden peer">
-          <span class="badge badge-outline peer-checked:badge-neutral select-none">{{this}}</span>
+          <span class="badge badge-outline peer-checked:badge-primary peer-checked:bg-primary peer-checked:text-primary-content peer-checked:border-primary select-none">{{this}}</span>
         </label>
         {{/each}}
       </div>
