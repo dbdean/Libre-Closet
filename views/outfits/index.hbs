@@ -338,7 +338,7 @@
       <button type="button"
         class="btn btn-ghost btn-sm"
         _="on click
-          call window.__resetTagFilterStates?.('modal-outfit-tag')
+          if window.__resetTagFilterStates call window.__resetTagFilterStates('modal-outfit-tag') end
           call window.__syncOutfitTagFilters(false)
           call #outfit-filter-modal.close()
           call #outfit-search-form.submit()">
