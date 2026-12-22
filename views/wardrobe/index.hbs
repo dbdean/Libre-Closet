@@ -173,9 +173,9 @@
     <div class="px-6 pt-4 overflow-y-auto flex-1">
 
     {{!-- Garment Type --}}
-    <div class="mb-5" data-tag-filter-group>
+    <div class="mb-5" data-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.GARMENT_TYPE'}}</h4>
-      <div class="flex flex-wrap gap-2" data-tag-filter-list>
+      <div class="flex flex-wrap gap-2" data-filter-list>
         {{#each availableCategories}}
         <button type="button"
           class="badge badge-outline capitalize cursor-pointer select-none gap-1"
@@ -191,9 +191,9 @@
     </div>
 
     {{!-- Color --}}
-    <div class="mb-5" data-tag-filter-group>
+    <div class="mb-5" data-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.COLOR'}}</h4>
-      <div class="flex flex-wrap gap-2" data-tag-filter-list>
+      <div class="flex flex-wrap gap-2" data-filter-list>
         {{#each colors}}
         <button type="button"
           class="badge badge-outline capitalize cursor-pointer select-none gap-1"
@@ -210,9 +210,9 @@
 
     {{!-- Size --}}
     {{#if availableSizes.length}}
-    <div class="mb-5" data-tag-filter-group>
+    <div class="mb-5" data-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.SIZE'}}</h4>
-      <div class="flex flex-wrap gap-2" data-tag-filter-list>
+      <div class="flex flex-wrap gap-2" data-filter-list>
         {{#each availableSizes}}
         <button type="button"
           class="badge badge-outline cursor-pointer select-none gap-1"
@@ -384,12 +384,12 @@
       });
     };
 
-    document.querySelectorAll('[data-tag-filter-group]').forEach((group) => {
-      const list = group.querySelector('[data-tag-filter-list]');
+    document.querySelectorAll('[data-filter-group]').forEach((group) => {
+      const list = group.querySelector('[data-filter-list]');
       if (!list || list.dataset.collapsibleInit) return;
       list.dataset.collapsibleInit = '1';
 
-      const items = Array.from(list.querySelectorAll('[data-tag-filter-item], [data-filter-item]'));
+      const items = Array.from(list.querySelectorAll('[data-filter-item]'));
       if (items.length <= LIMIT) return;
 
       const toggleBtn = document.createElement('button');
