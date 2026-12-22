@@ -460,20 +460,35 @@
       });
     }
 
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest('a.badge[href^="/wardrobe"]');
+      if (!chip) return;
+      try {
+        const nextParams = new URL(chip.href, window.location.origin).searchParams;
+        const stillHasFilter = FILTER_KEYS.some((k) => nextParams.getAll(k).some(Boolean));
+        if (!stillHasFilter) {
+          localStorage.removeItem(FILTER_STORAGE_KEY);
+        }
+      } catch (_) {}
+    });
+
     const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
     try {
       if (hasAnyFilterKey) {
         const state = {
           keyword: params.get('keyword') || '',
-          category: params.get('category') || '',
-          color: params.get('color') || '',
-          size: params.get('size') || '',
+          category: params.getAll('category').filter(Boolean),
+          color: params.getAll('color').filter(Boolean),
+          size: params.getAll('size').filter(Boolean),
           archived: params.get('archived') || '',
           archiveReason: params.get('archiveReason') || '',
           tag: params.getAll('tag').filter(Boolean),
         };
         const hasActiveFilter =
-          Boolean(state.keyword || state.category || state.color || state.size || state.archived || state.archiveReason) ||
+          Boolean(state.keyword || state.archived || state.archiveReason) ||
+          state.category.length > 0 ||
+          state.color.length > 0 ||
+          state.size.length > 0 ||
           state.tag.length > 0;
         if (hasActiveFilter) {
           localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
@@ -485,16 +500,21 @@
         if (rawSaved) {
           const saved = JSON.parse(rawSaved);
           if (saved && typeof saved === 'object') {
-            for (const key of ['keyword', 'category', 'color', 'size', 'archived', 'archiveReason']) {
+            for (const key of ['keyword', 'archived', 'archiveReason']) {
               if (typeof saved[key] === 'string' && saved[key]) {
                 params.set(key, saved[key]);
                 redirectNeeded = true;
               }
             }
-            if (Array.isArray(saved.tag)) {
-              for (const t of saved.tag) {
-                if (typeof t === 'string' && t) {
-                  params.append('tag', t);
+            for (const key of ['category', 'color', 'size', 'tag']) {
+              const vals = Array.isArray(saved[key])
+                ? saved[key]
+                : typeof saved[key] === 'string' && saved[key]
+                  ? [saved[key]]
+                  : [];
+              for (const v of vals) {
+                if (typeof v === 'string' && v) {
+                  params.append(key, v);
                   redirectNeeded = true;
                 }
               }
