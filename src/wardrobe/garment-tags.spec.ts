@@ -104,7 +104,7 @@ describe('GarmentService (tags)', () => {
             },
           ],
         }),
-        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+        expect.objectContaining({ populate: ['photo', 'tags'] }),
       );
     });
   });

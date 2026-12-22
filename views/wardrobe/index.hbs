@@ -79,24 +79,24 @@
       {{t 'lang.FILTER_SEARCH'}}
     </button>
 
-    {{#if search.category}}
-    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{search.category}} &times;
+    {{#each activeCategoryChips}}
+    <a href="{{this.removeUrl}}"
+      class="badge {{#if this.negated}}badge-error{{else}}badge-primary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
+      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
-    {{/if}}
-    {{#if search.color}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{searchColorLabel}} &times;
+    {{/each}}
+    {{#each activeColorChips}}
+    <a href="{{this.removeUrl}}"
+      class="badge {{#if this.negated}}badge-error{{else}}badge-secondary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
+      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
-    {{/if}}
-    {{#if search.size}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
-      {{search.size}} &times;
+    {{/each}}
+    {{#each activeSizeChips}}
+    <a href="{{this.removeUrl}}"
+      class="badge {{#if this.negated}}badge-error{{else}}badge-accent{{/if}} badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
-    {{/if}}
+    {{/each}}
     {{#if search.archiveReason}}
     <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
@@ -137,9 +137,15 @@
 
   {{!-- Search input row --}}
   <form method="get" action="/wardrobe" id="search-form" class="flex gap-2">
-    <input type="hidden" name="category" id="active-category" value="{{search.category}}">
-    <input type="hidden" name="color" id="active-color" value="{{search.color}}">
-    <input type="hidden" name="size" id="active-size" value="{{search.size}}">
+    {{#each activeCategoryChips}}
+    <input type="hidden" name="category" value="{{this.raw}}" class="active-filter-input">
+    {{/each}}
+    {{#each activeColorChips}}
+    <input type="hidden" name="color" value="{{this.raw}}" class="active-filter-input">
+    {{/each}}
+    {{#each activeSizeChips}}
+    <input type="hidden" name="size" value="{{this.raw}}" class="active-filter-input">
+    {{/each}}
     <input type="hidden" name="archived" id="active-archived" value="{{search.archived}}">
     <input type="hidden" name="archiveReason" id="active-archive-reason" value="{{search.archiveReason}}">
     {{#each activeTags}}
@@ -171,11 +177,16 @@
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.GARMENT_TYPE'}}</h4>
       <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each availableCategories}}
-        <label class="cursor-pointer" data-tag-filter-item>
-          <input type="radio" name="modal-category" value="{{this.value}}" class="hidden peer"
-            {{#ifEquals this.value ../search.category}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-primary peer-checked:bg-primary peer-checked:text-primary-content peer-checked:border-primary capitalize select-none">{{this.label}}</span>
-        </label>
+        <button type="button"
+          class="badge badge-outline capitalize cursor-pointer select-none gap-1"
+          data-filter-item
+          data-filter-field="category"
+          data-filter-value="{{this.value}}"
+          data-active-class="badge-primary bg-primary text-primary-content border-primary"
+          data-filter-state="off">
+          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
+          <span data-label-text>{{this.label}}</span>
+        </button>
         {{/each}}
       </div>
     </div>
@@ -185,11 +196,16 @@
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.COLOR'}}</h4>
       <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each colors}}
-        <label class="cursor-pointer" data-tag-filter-item>
-          <input type="radio" name="modal-color" value="{{this.value}}" class="hidden peer"
-            {{#ifEquals this.value ../search.color}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-secondary peer-checked:bg-secondary peer-checked:text-secondary-content peer-checked:border-secondary capitalize select-none">{{this.label}}</span>
-        </label>
+        <button type="button"
+          class="badge badge-outline capitalize cursor-pointer select-none gap-1"
+          data-filter-item
+          data-filter-field="color"
+          data-filter-value="{{this.value}}"
+          data-active-class="badge-secondary bg-secondary text-secondary-content border-secondary"
+          data-filter-state="off">
+          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
+          <span data-label-text>{{this.label}}</span>
+        </button>
         {{/each}}
       </div>
     </div>
@@ -200,11 +216,16 @@
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.SIZE'}}</h4>
       <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each availableSizes}}
-        <label class="cursor-pointer" data-tag-filter-item>
-          <input type="radio" name="modal-size" value="{{this}}" class="hidden peer"
-            {{#ifEquals this ../search.size}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-accent peer-checked:bg-accent peer-checked:text-accent-content peer-checked:border-accent select-none">{{this}}</span>
-        </label>
+        <button type="button"
+          class="badge badge-outline cursor-pointer select-none gap-1"
+          data-filter-item
+          data-filter-field="size"
+          data-filter-value="{{this}}"
+          data-active-class="badge-accent bg-accent text-accent-content border-accent"
+          data-filter-state="off">
+          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
+          <span data-label-text>{{this}}</span>
+        </button>
         {{/each}}
       </div>
     </div>
@@ -238,15 +259,6 @@
       <button type="button"
         class="btn btn-ghost btn-sm"
         _="on click
-          for el in <input[name='modal-category']/>
-            set el.checked to false
-          end
-          for el in <input[name='modal-color']/>
-            set el.checked to false
-          end
-          for el in <input[name='modal-size']/>
-            set el.checked to false
-          end
           for el in <input[name='modal-archived']/>
             set el.checked to false
           end
@@ -254,11 +266,10 @@
             set el.checked to false
           end
           call window.__resetTagFilterStates?.('modal-tag')
-          set #active-category.value to ''
-          set #active-color.value to ''
-          set #active-size.value to ''
+          call window.__resetModalFilters()
           set #active-archived.value to ''
           set #active-archive-reason.value to ''
+          call window.__syncModalFilters(false)
           call window.__syncTagFilters(false)
           call #filter-modal.close()
           call #search-form.submit()">
@@ -267,15 +278,6 @@
       <button type="button"
         class="btn btn-primary btn-sm"
         _="on click
-          set category to ''
-          get the first <input[name='modal-category']:checked/>
-          if it then set category to it.value end
-          set color to ''
-          get the first <input[name='modal-color']:checked/>
-          if it then set color to it.value end
-          set size to ''
-          get the first <input[name='modal-size']:checked/>
-          if it then set size to it.value end
           set archived to ''
           get the first <input[name='modal-archived']:checked/>
           if it then set archived to 'true' end
@@ -285,11 +287,9 @@
             set archiveReason to it.value
             set archived to 'true'
           end
-          set #active-category.value to category
-          set #active-color.value to color
-          set #active-size.value to size
           set #active-archived.value to archived
           set #active-archive-reason.value to archiveReason
+          call window.__syncModalFilters(true)
           call window.__syncTagFilters(true)
           call #filter-modal.close()
           call #search-form.submit()">
@@ -312,6 +312,134 @@
     const params = new URLSearchParams(window.location.search);
     const ownerScope = params.get('ownerId') || 'self';
     const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
+
+    const LIMIT = 12;
+    const activeFilterKeys = {{{json activeFilterKeys}}} || {};
+
+    function applyFilterBtnVisual(btn, state) {
+      btn.dataset.filterState = state;
+      const notEl = btn.querySelector('[data-not-prefix]');
+      const textEl = btn.querySelector('[data-label-text]');
+      const activeClasses = (btn.dataset.activeClass || '').split(' ').filter(Boolean);
+      btn.classList.remove(
+        'badge-outline',
+        'badge-error', 'bg-error', 'text-error-content', 'border-error',
+        ...activeClasses
+      );
+      if (state === 'include') {
+        btn.classList.add(...activeClasses);
+        notEl?.classList.add('hidden');
+        textEl?.classList.remove('line-through');
+      } else if (state === 'exclude') {
+        btn.classList.add('badge-error', 'bg-error', 'text-error-content', 'border-error');
+        notEl?.classList.remove('hidden');
+        textEl?.classList.add('line-through');
+      } else {
+        btn.classList.add('badge-outline');
+        notEl?.classList.add('hidden');
+        textEl?.classList.remove('line-through');
+      }
+    }
+
+    document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
+      const field = btn.dataset.filterField;
+      const val = btn.dataset.filterValue || '';
+      const keys = new Set(activeFilterKeys[field] || []);
+      if (keys.has(`!${val}`)) {
+        applyFilterBtnVisual(btn, 'exclude');
+      } else if (keys.has(val)) {
+        applyFilterBtnVisual(btn, 'include');
+      } else {
+        applyFilterBtnVisual(btn, 'off');
+      }
+      if (!btn.dataset.cycleBound) {
+        btn.dataset.cycleBound = '1';
+        btn.addEventListener('click', () => {
+          const cur = btn.dataset.filterState || 'off';
+          const next = cur === 'off' ? 'include' : cur === 'include' ? 'exclude' : 'off';
+          if (next === 'include') {
+            document.querySelectorAll(`button[data-filter-field='${field}']`).forEach((other) => {
+              if (other !== btn && other.dataset.filterState === 'include') {
+                applyFilterBtnVisual(other, 'off');
+              }
+            });
+          }
+          applyFilterBtnVisual(btn, next);
+        });
+      }
+    });
+
+    window.__resetModalFilters = function () {
+      document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
+        applyFilterBtnVisual(btn, 'off');
+      });
+    };
+
+    window.__syncModalFilters = function (apply) {
+      const form = document.getElementById('search-form');
+      if (!form) return;
+      form.querySelectorAll('.active-filter-input').forEach((el) => el.remove());
+      if (!apply) return;
+      document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
+        const state = btn.dataset.filterState || 'off';
+        if (state === 'off') return;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = btn.dataset.filterField;
+        input.value = state === 'exclude' ? `!${btn.dataset.filterValue}` : btn.dataset.filterValue;
+        input.className = 'active-filter-input';
+        form.appendChild(input);
+      });
+    };
+
+    document.querySelectorAll('[data-tag-filter-group]').forEach((group) => {
+      const list = group.querySelector('[data-tag-filter-list]');
+      if (!list || list.dataset.collapsibleInit) return;
+      list.dataset.collapsibleInit = '1';
+
+      const items = Array.from(list.querySelectorAll('[data-tag-filter-item], [data-filter-item]'));
+      if (items.length <= LIMIT) return;
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'badge badge-ghost cursor-pointer select-none';
+
+      let expanded = false;
+      const sync = () => {
+        if (expanded) {
+          items.forEach((el) => {
+            el.classList.remove('hidden');
+            list.appendChild(el);
+          });
+          toggleBtn.textContent = 'Show less';
+          list.appendChild(toggleBtn);
+          return;
+        }
+        const extraActive = items
+          .slice(LIMIT)
+          .filter((el) => (el.dataset.filterState || 'off') !== 'off');
+        const headCount = Math.max(0, LIMIT - extraActive.length);
+        const visible = [...items.slice(0, headCount), ...extraActive];
+        const visibleSet = new Set(visible);
+        const hidden = items.filter((el) => !visibleSet.has(el));
+        visible.forEach((el) => {
+          el.classList.remove('hidden');
+          list.appendChild(el);
+        });
+        hidden.forEach((el) => {
+          el.classList.add('hidden');
+          list.appendChild(el);
+        });
+        toggleBtn.textContent = `… (+${hidden.length})`;
+        list.appendChild(toggleBtn);
+      };
+
+      toggleBtn.addEventListener('click', () => {
+        expanded = !expanded;
+        sync();
+      });
+      sync();
+    });
 
     let redirectNeeded = false;
 
@@ -427,24 +555,6 @@
           window.location.replace(window.location.pathname + '?' + curParams.toString());
         }
       } catch (_) {}
-    });
-
-    const filterModal = document.getElementById('filter-modal');
-    filterModal?.addEventListener('pointerdown', (e) => {
-      const label = e.target.closest('label');
-      const radio = label?.querySelector('input[type="radio"]');
-      if (radio) {
-        radio.dataset.wasChecked = radio.checked ? '1' : '';
-      }
-    });
-    filterModal?.addEventListener('click', (e) => {
-      const radio = e.target;
-      if (radio instanceof HTMLInputElement && radio.type === 'radio') {
-        if (radio.dataset.wasChecked === '1') {
-          radio.checked = false;
-        }
-        delete radio.dataset.wasChecked;
-      }
     });
   })();
 </script>

@@ -94,6 +94,51 @@ export class WardrobeController {
       this.garmentService.findAll(userId, query, viewOwner),
       this.garmentService.findAvailableFilters(viewOwner ?? userId),
     ]);
+    const buildValueChips = (
+      field: 'category' | 'color' | 'size',
+      raw: string | string[] | undefined,
+      labelFn: (v: string) => string,
+    ) => {
+      const items = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return items.map((item, idx) => {
+        const negated = item.startsWith('!');
+        const val = negated ? item.slice(1).trim() : item;
+        const params = new URLSearchParams();
+        if (query.keyword) params.set('keyword', query.keyword);
+        if (query.archived) params.set('archived', query.archived);
+        if (viewOwner) params.set('ownerId', String(viewOwner));
+        for (const [k, v] of [
+          ['category', query.category],
+          ['color', query.color],
+          ['size', query.size],
+        ] as const) {
+          const list = Array.isArray(v) ? v : v ? [v] : [];
+          list.forEach((entry, entryIdx) => {
+            if (k === field && entryIdx === idx) return;
+            if (entry.trim()) params.append(k, entry.trim());
+          });
+        }
+        const qs = params.toString();
+        return {
+          raw: item,
+          value: val,
+          label: labelFn(val),
+          negated,
+          removeUrl: qs ? `/wardrobe?${qs}` : '/wardrobe',
+        };
+      });
+    };
+
+    const activeCategoryChips = buildValueChips('category', query.category, (v) =>
+      this.garmentService.resolveCategoryLabel(v, i18n),
+    );
+    const activeColorChips = buildValueChips('color', query.color, (v) =>
+      this.garmentService.resolveColorLabel(v, i18n),
+    );
+    const activeSizeChips = buildValueChips('size', query.size, (v) => v);
+
     const availableCategories = filters.categories.map((value) => ({
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
@@ -147,9 +192,14 @@ export class WardrobeController {
       activeTags,
       activeTagKeys: activeTags.map((t) => t.raw),
       search: query,
-      searchColorLabel: query.color
-        ? this.garmentService.resolveColorLabel(query.color, i18n)
-        : null,
+      activeCategoryChips,
+      activeColorChips,
+      activeSizeChips,
+      activeFilterKeys: {
+        category: activeCategoryChips.map((c) => c.raw),
+        color: activeColorChips.map((c) => c.raw),
+        size: activeSizeChips.map((c) => c.raw),
+      },
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
       canEdit,

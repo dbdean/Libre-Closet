@@ -128,26 +128,73 @@ export class GarmentService {
     return resolved;
   }
 
+  private buildFieldFilterConditions(
+    field: 'category' | 'color' | 'size',
+    raw: string | string[] | undefined,
+    nullable: boolean,
+    normalize?: (v: string) => string | undefined,
+  ): FilterQuery<Garment>[] {
+    if (!raw) return [];
+    const items = (Array.isArray(raw) ? raw : [raw])
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const includes: string[] = [];
+    const excludes: string[] = [];
+    for (const item of items) {
+      const negated = item.startsWith('!');
+      const rawVal = negated ? item.slice(1).trim() : item;
+      if (!rawVal) continue;
+      const val = normalize ? normalize(rawVal) : rawVal;
+      if (!val) continue;
+      if (negated) {
+        excludes.push(val);
+      } else {
+        includes.push(val);
+      }
+    }
+    const conditions: FilterQuery<Garment>[] = [];
+    if (includes.length === 1) {
+      conditions.push({ [field]: includes[0] } as FilterQuery<Garment>);
+    } else if (includes.length > 1) {
+      conditions.push({ [field]: { $in: includes } } as FilterQuery<Garment>);
+    }
+    if (excludes.length > 0) {
+      if (nullable) {
+        conditions.push({
+          $or: [{ [field]: null }, { [field]: { $nin: excludes } }],
+        } as FilterQuery<Garment>);
+      } else {
+        conditions.push({
+          [field]: { $nin: excludes },
+        } as FilterQuery<Garment>);
+      }
+    }
+    return conditions;
+  }
+
   async findAll(
     userId?: number,
     dto: SearchGarmentDto = {},
     viewOwner?: number,
   ): Promise<Garment[]> {
-    const normalizedSize = this.normalizeSize(dto.size);
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const parsedTags = this.parseTagStrings(dto.tag);
-    const tagAndConditions = buildTagFilterConditions<Garment>(parsedTags);
+    const andConditions: FilterQuery<Garment>[] = [
+      ...this.buildFieldFilterConditions('category', dto.category, false),
+      ...this.buildFieldFilterConditions('color', dto.color, true),
+      ...this.buildFieldFilterConditions('size', dto.size, true, (v) =>
+        this.normalizeSize(v),
+      ),
+      ...buildTagFilterConditions<Garment>(parsedTags),
+    ];
 
     const searchConditions: FilterQuery<Garment> = {
-      ...(dto.category ? { category: dto.category } : {}),
-      ...(dto.color ? { color: dto.color } : {}),
-      ...(normalizedSize ? { size: normalizedSize } : {}),
       ...(validArchiveReason
         ? { archived: true, archiveReason: validArchiveReason }
         : dto.archived !== 'true'
           ? { archived: false }
           : {}),
-      ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
+      ...(andConditions.length > 0 ? { $and: andConditions } : {}),
       ...(dto.keyword
         ? {
             $or: [
