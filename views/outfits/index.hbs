@@ -1,33 +1,12 @@
 {{>navbar}}
 
-<main class="p-4 pt-20 pb-24">
-  <div class="flex items-center justify-between mb-4 px-2">
+<main class="p-4 pt-20 pb-36">
+  <div class="flex items-center justify-between mb-6 px-2">
     <h1 class="text-2xl font-bold">{{t 'lang.OUTFITS'}}</h1>
-    <div class="flex items-center gap-2">
-      {{#if tagGroups.length}}
-      <button type="button" _="on click call #outfit-filter-modal.showModal()" class="btn btn-ghost btn-sm gap-1">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
-        </svg>
-        {{t 'lang.FILTERS'}}
-      </button>
-      {{/if}}
-      <a href="/outfits/new" class="btn btn-primary btn-sm"
-        >+ {{t 'lang.BUILD_OUTFIT'}}</a
-      >
-    </div>
+    <a href="/outfits/new" class="btn btn-primary btn-sm"
+      >+ {{t 'lang.BUILD_OUTFIT'}}</a
+    >
   </div>
-
-  {{#if activeTags.length}}
-  <div class="flex flex-wrap items-center gap-2 mb-4 px-2">
-    {{#each activeTags}}
-    <a href="{{this.removeUrl}}"
-      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
-      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
-    </a>
-    {{/each}}
-  </div>
-  {{/if}}
 
   {{#if outfits.length}}
   <div class="flex flex-wrap gap-4 justify-center">
@@ -154,6 +133,28 @@
     <span>{{t 'lang.CALENDAR_OUTFIT_ADDED'}}</span>
   </div>
 </div>
+
+{{#if tagGroups.length}}
+{{!-- Fixed bottom filter bar --}}
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 py-2">
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" _="on click call #outfit-filter-modal.showModal()"
+      class="btn btn-ghost btn-xs gap-1">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+      </svg>
+      {{t 'lang.FILTERS'}}
+    </button>
+
+    {{#each activeTags}}
+    <a href="{{this.removeUrl}}"
+      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
+    </a>
+    {{/each}}
+  </div>
+</div>
+{{/if}}
 
 <dialog id="outfit-filter-modal" class="modal modal-bottom sm:modal-middle">
   <div class="modal-box">
