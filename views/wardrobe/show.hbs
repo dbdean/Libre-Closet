@@ -349,6 +349,14 @@
     <div class="card-body gap-3">
       <div class="flex items-center justify-between">
         <h2 class="text-base-content/60 text-sm">{{t 'lang.OUTFITS'}} ({{garmentOutfits.length}})</h2>
+        {{#unless garment.archived}}
+        <a
+          href="/outfits/new?garmentId={{garment.id}}&returnTo=/wardrobe/{{garment.id}}"
+          class="btn btn-ghost btn-xs"
+        >
+          + {{t 'lang.NEW_OUTFIT'}}
+        </a>
+        {{/unless}}
       </div>
       {{#if garmentOutfits.length}}
       <div class="flex flex-col gap-2">
