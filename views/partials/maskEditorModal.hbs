@@ -1,0 +1,281 @@
+{{!-- Consolidated photo upload & mask editor dialog --}}
+<dialog id="maskEditorDialog" class="modal">
+  <div class="modal-box w-full max-w-lg p-4 flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="font-bold text-lg">
+        {{#if showPhotoForm}}
+          {{#if hasPhoto}}
+            {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}
+          {{else}}
+            {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+          {{/if}}
+        {{else}}
+          {{t 'lang.MASK_EDITOR_TITLE'}}
+        {{/if}}
+      </h3>
+      <form method="dialog">
+        <button
+          type="submit"
+          class="btn btn-ghost btn-sm btn-circle"
+          aria-label="Close"
+        >
+          &#10005;
+        </button>
+      </form>
+    </div>
+
+    {{#if showPhotoForm}}
+    <form
+      id="photoUploadForm"
+      {{#if outfit}}
+      hx-post="/outfits/{{outfit.id}}/selfie"
+      {{else}}
+      hx-post="/wardrobe/{{garment.id}}/photo{{#if viewOwner}}?ownerId={{viewOwner}}{{/if}}"
+      {{/if}}
+      hx-encoding="multipart/form-data"
+      hx-indicator="#loading"
+      hx-target="main"
+      hx-select="main"
+      hx-swap="outerHTML"
+      class="flex flex-col gap-2"
+    >
+      <input
+        type="file"
+        id="nobgPhotoInput"
+        name="nobgPhoto"
+        class="hidden"
+        accept="image/webp"
+      />
+      <div class="flex gap-2 items-center">
+        <input
+          type="file"
+          id="photoInput"
+          name="photo"
+          class="file-input file-input-sm flex-1"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+        />
+        <input
+          type="file"
+          id="photoCaptureInput"
+          class="hidden"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          capture="{{#if captureMode}}{{captureMode}}{{else}}environment{{/if}}"
+        />
+        <button
+          id="photoCaptureBtn"
+          type="button"
+          class="btn btn-neutral btn-sm btn-square"
+          title="{{t 'lang.TAKE_PHOTO'}}"
+          aria-label="{{t 'lang.TAKE_PHOTO'}}"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="1.5"
+            stroke="currentColor"
+            class="size-4"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.174C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-6.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"
+            />
+          </svg>
+        </button>
+        <button id="photoBtn" type="submit" class="hidden" disabled></button>
+        <span
+          id="loading"
+          class="htmx-indicator loading loading-ring loading-sm"
+        ></span>
+      </div>
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          id="bgRemovalToggle"
+          class="toggle toggle-sm"
+          checked
+        />
+        <span class="text-sm">{{t 'lang.BG_REMOVAL_TOGGLE'}}</span>
+      </label>
+    </form>
+    {{/if}}
+
+    <div
+      id="maskEditorSection"
+      class="flex flex-col gap-3 {{#if showPhotoForm}}{{#unless hasPhoto}}hidden{{/unless}}{{/if}}"
+    >
+      {{!-- Brush, history, zoom & crop controls --}}
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="join">
+          <button id="maskBrushErase" type="button" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_ERASE'}}
+          </button>
+          <button id="maskBrushRestore" type="button" class="btn btn-sm join-item">
+            {{t 'lang.MASK_BRUSH_RESTORE'}}
+          </button>
+          <button id="maskBrushCrop" type="button" class="btn btn-sm join-item">
+            Crop
+          </button>
+        </div>
+        <div id="maskCropControls" class="hidden flex items-center gap-2">
+          <button id="maskCropAuto" type="button" class="btn btn-outline btn-xs">
+            Auto
+          </button>
+          <button id="maskCropClear" type="button" class="btn btn-ghost btn-xs hidden">
+            Reset crop
+          </button>
+        </div>
+        <div class="join shrink-0 ml-auto">
+          <button id="maskZoomOut" type="button" class="btn btn-xs join-item" title="Zoom out">&minus;</button>
+          <button id="maskZoomReset" type="button" class="btn btn-xs join-item" title="Reset zoom">100%</button>
+          <button id="maskZoomIn" type="button" class="btn btn-xs join-item" title="Zoom in">+</button>
+        </div>
+        <button id="maskAutoBgBtn" type="button" class="btn btn-outline btn-xs shrink-0 hidden" title="Run automatic background removal">
+          Auto Remove BG
+        </button>
+      </div>
+
+      <div class="relative">
+        <div id="maskScrollWrap" class="overflow-auto rounded-box border border-base-300 bg-base-200 max-h-[60vh]">
+          <div id="maskCanvasWrap" class="relative block mx-auto" style="width: 100%;">
+            <canvas
+              id="maskEditorCanvas"
+              class="block w-full h-auto cursor-crosshair"
+              style="
+                background-image:
+                  linear-gradient(45deg, #cccccc 25%, transparent 25%),
+                  linear-gradient(-45deg, #cccccc 25%, transparent 25%),
+                  linear-gradient(45deg, transparent 75%, #cccccc 75%),
+                  linear-gradient(-45deg, transparent 75%, #cccccc 75%);
+                background-size: 16px 16px;
+                background-position:
+                  0 0,
+                  0 8px,
+                  8px -8px,
+                  -8px 0px;
+                background-color: #ffffff;
+                touch-action: none;
+              "
+            ></canvas>
+            <canvas
+              id="maskCropOverlay"
+              class="absolute inset-0 w-full h-full pointer-events-none"
+            ></canvas>
+            <button
+              id="maskCropApply"
+              type="button"
+              class="btn btn-primary btn-xs absolute z-20 hidden shadow-md"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+        {{!-- Undo button at top-right of the canvas --}}
+        <button
+          id="maskUndo"
+          type="button"
+          class="btn btn-sm btn-circle absolute top-2 right-2 z-20 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md"
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          disabled
+        >
+          &#8630;
+        </button>
+        {{!-- Vertical touch-friendly brush size slider to the right of the canvas --}}
+        <div
+          id="maskBrushSizeWrap"
+          class="pointer-events-none absolute right-2 top-12 bottom-2 z-20 flex items-center"
+        >
+          <div
+            class="pointer-events-auto flex flex-col items-center gap-1.5 bg-base-100/85 backdrop-blur-sm border border-base-300/60 shadow-md rounded-full py-2.5 px-1.5"
+            style="touch-action: pan-y;"
+          >
+            <span class="text-[10px] font-medium text-base-content/60 leading-none"
+              >Brush</span
+            >
+            <span
+              id="maskBrushSizeValue"
+              class="text-[11px] font-medium tabular-nums text-base-content/70 leading-none"
+              >20</span
+            >
+            <div class="w-6 h-36 flex items-center justify-center">
+              <input
+                id="maskBrushSize"
+                type="range"
+                min="4"
+                max="80"
+                value="20"
+                aria-label="Brush size"
+                class="range range-sm w-36 shrink-0"
+                style="transform: rotate(-90deg); touch-action: none;"
+              />
+            </div>
+          </div>
+        </div>
+        {{!-- Floating brush size indicator shown while adjusting brush size --}}
+        <div
+          id="maskBrushSizePreview"
+          class="hidden pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2"
+        >
+          <div
+            id="maskBrushSizePreviewRing"
+            class="rounded-full border-2 bg-base-100/15 shadow-sm"
+            style="width: 40px; height: 40px; border-color: #ef4444;"
+          ></div>
+          <span class="badge badge-sm bg-base-100/90 border border-base-300 shadow-sm text-xs font-medium">
+            Brush size: <span id="maskBrushSizePreviewValue">20</span>
+          </span>
+        </div>
+        {{!-- Processing overlay over the photo so user doesn't edit before mask is ready --}}
+        <div
+          id="bgStatus"
+          class="hidden absolute inset-0 z-30 flex items-center justify-center bg-base-100/60 backdrop-blur-[2px] rounded-box p-4"
+          data-text-default="{{t 'lang.REMOVING_BACKGROUND'}}"
+          data-text-downloading="{{t 'lang.BG_STAGE_DOWNLOADING'}}"
+          data-text-decoding="{{t 'lang.BG_STAGE_DECODING'}}"
+          data-text-inference="{{t 'lang.BG_STAGE_INFERENCE'}}"
+          data-text-mask="{{t 'lang.BG_STAGE_MASK'}}"
+          data-text-encoding="{{t 'lang.BG_STAGE_ENCODING'}}"
+          data-text-hint-typical="{{t 'lang.BG_HINT_TYPICAL_DURATION'}}"
+          data-text-hint-slow="{{t 'lang.BG_HINT_STILL_WORKING'}}"
+        >
+          <div class="flex flex-col items-center gap-1.5 text-center bg-base-100/95 border border-base-300 shadow-lg rounded-xl px-4 py-3 max-w-xs">
+            <div class="flex items-center gap-2 text-sm font-medium">
+              <span class="loading loading-spinner loading-sm"></span>
+              <span id="bgStatusText">{{t 'lang.REMOVING_BACKGROUND'}}</span>
+            </div>
+            <span id="bgStatusHint" class="text-xs text-base-content/70"
+              >{{t 'lang.BG_HINT_TYPICAL_DURATION'}}</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-action mt-0">
+        <button id="maskEditorSkip" type="button" class="btn btn-ghost btn-sm">
+          {{t 'lang.MASK_EDITOR_SKIP'}}
+        </button>
+        <button id="maskEditorAccept" type="button" class="btn btn-primary btn-sm">
+          {{t 'lang.MASK_EDITOR_ACCEPT'}}
+        </button>
+      </div>
+    </div>
+
+    <canvas
+      id="maskTouchLoupe"
+      width="320"
+      height="320"
+      class="fixed z-50 pointer-events-none hidden rounded-full border-2 border-base-content/70 shadow-xl"
+      style="width: 160px; height: 160px;"
+    ></canvas>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>

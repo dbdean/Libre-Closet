@@ -20,7 +20,8 @@ const config = {
   // @imgly/background-removal handles graceful degradation to WASM if navigator.gpu WebGPU is unavailable
   // when set to 'gpu'.
   device: 'gpu',
-  proxyToWorker: true,
+  // Avoid ort.env.wasm.proxy=true (nested blob: worker), which can hang silently in Android WebView / HTTP.
+  proxyToWorker: false,
   // Note when webgpu is used the 'isnet_quint8' 8bit floating point model gets converted at
   // runtime to fp16. Some overhead is incurred in this conversion step.
   model: 'isnet_quint8',
@@ -58,25 +59,36 @@ const updateStatusText = (bgStatus, bgStatusText, key) => {
   }
 };
 
+const MAX_MASK_SIZE = 1080;
+
 /**
- * Centre-pads a Blob into a square PNG OffscreenCanvas blob.
- * This matches the layout produced during the initial upload so that
- * the mask editor's restore brush samples the correct pixel positions.
+ * Centre-pads (and downscales if larger than 1080px) a Blob into a square PNG
+ * OffscreenCanvas blob. Matches the server's 1080x1080 storage cap so mobile
+ * devices don't run ONNX inference or mask-editor buffers on multi-megapixel
+ * camera photos, while keeping restore-brush coordinates aligned.
  * @param {Blob} blob
  * @returns {Promise<Blob>}
  */
 const squarePadBlob = async (blob) => {
   const bitmap = await createImageBitmap(blob);
-  const size = Math.max(bitmap.width, bitmap.height);
+  const maxDim = Math.max(bitmap.width, bitmap.height);
+  const scale = maxDim > MAX_MASK_SIZE ? MAX_MASK_SIZE / maxDim : 1;
+  const size = Math.round(maxDim * scale);
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
   const canvas = new OffscreenCanvas(size, size);
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
     bitmap,
-    Math.floor((size - bitmap.width) / 2),
-    Math.floor((size - bitmap.height) / 2),
+    Math.floor((size - width) / 2),
+    Math.floor((size - height) / 2),
+    width,
+    height,
   );
   bitmap.close();
-  return canvas.convertToBlob({ type: 'image/png' });
+  return canvas.convertToBlob({ type: 'image/webp', quality: 0.95 });
 };
 
 let mod = await import('/modules/background-removal/index.mjs');
@@ -100,6 +112,7 @@ export const initBackgroundRemoval = async () => {
 export const wireUpPhotoInput = async () => {
   const photoInput = document.getElementById('photoInput');
   const nobgInput = document.getElementById('nobgPhotoInput');
+  const photoForm = document.getElementById('photoUploadForm');
   const submitBtn = document.getElementById('photoBtn');
   const bgStatus = document.getElementById('bgStatus');
   const bgStatusText = document.getElementById('bgStatusText');
@@ -107,79 +120,155 @@ export const wireUpPhotoInput = async () => {
 
   if (!photoInput || !nobgInput) return;
 
+  let activeUploadRunId = 0;
+  let pendingCropParam = null;
+
+  photoForm?.addEventListener('htmx:configRequest', (e) => {
+    if (!pendingCropParam) return;
+    const sep = e.detail.path.includes('?') ? '&' : '?';
+    e.detail.path = `${e.detail.path}${sep}crop=${pendingCropParam}`;
+    pendingCropParam = null;
+  });
+
   photoInput.addEventListener('change', async function () {
-    // Re-enable submit for the "no file" case; it will be gated by html required
     nobgInput.value = '';
+    pendingCropParam = null;
 
     const file = photoInput.files?.[0];
     if (!file) return;
 
-    if (!isBgRemovalEnabled()) {
-      if (submitBtn) submitBtn.disabled = false;
+    const runId = ++activeUploadRunId;
+    const dialog = document.getElementById('maskEditorDialog');
+    const section = document.getElementById('maskEditorSection');
+    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    if (dialog && !dialog.open) dialog.showModal();
+    if (bgStatus) bgStatus.classList.remove('hidden');
+    if (bgStatusText) {
+      bgStatusText.textContent = bgStatus?.dataset.textDecoding || 'Loading image…';
+    }
+    if (bgStatusHint) bgStatusHint.textContent = '';
+
+    const squareBlob = await squarePadBlob(file);
+    if (runId !== activeUploadRunId || (dialog && !dialog.open)) {
+      if (bgStatus) bgStatus.classList.add('hidden');
       return;
     }
 
-    const squareFile = await squarePadBlob(file);
+    const squareFile = new File([squareBlob], file.name || 'photo.webp', {
+      type: 'image/webp',
+    });
 
-    if (submitBtn) submitBtn.disabled = true;
-    if (bgStatus) bgStatus.classList.remove('hidden');
+    const autoMask = isBgRemovalEnabled();
+    let stillWorkingTimer = null;
+    let fallbackTimers = [];
 
-    if (bgStatusText && bgStatus?.dataset.textDefault) {
-      bgStatusText.textContent = bgStatus.dataset.textDefault;
-    }
-    if (bgStatusHint && bgStatus?.dataset.textHintTypical) {
-      bgStatusHint.textContent = bgStatus.dataset.textHintTypical;
-    }
-
-    const stillWorkingTimer = setTimeout(() => {
-      if (bgStatusHint && bgStatus?.dataset.textHintSlow) {
-        bgStatusHint.textContent = bgStatus.dataset.textHintSlow;
+    const hideBgStatus = () => {
+      if (stillWorkingTimer) {
+        clearTimeout(stillWorkingTimer);
+        stillWorkingTimer = null;
       }
-    }, 5000);
-
-    // Fallback timeline when progress events are sparse.
-    const fallbackStages = [
-      { delayMs: 700, textKey: 'textDownloading' },
-      { delayMs: 1800, textKey: 'textDecoding' },
-      { delayMs: 3200, textKey: 'textInference' },
-      { delayMs: 5600, textKey: 'textMask' },
-      { delayMs: 7600, textKey: 'textEncoding' },
-    ];
-    let latestProgressEventAt = Date.now();
-    const fallbackTimers = fallbackStages.map(({ delayMs, textKey }) =>
-      setTimeout(() => {
-        if (Date.now() - latestProgressEventAt < 1500) return;
-        const stageText = bgStatus?.dataset[textKey];
-        if (stageText && bgStatusText) bgStatusText.textContent = stageText;
-      }, delayMs),
-    );
-
-    activeProgressHandler = (key) => {
-      latestProgressEventAt = Date.now();
-      updateStatusText(bgStatus, bgStatusText, key);
-    };
-
-    try {
-      console.log(config);
-      const rawBlob = await removeBackground(squareFile, config);
-      const blob = await openMaskEditor(squareFile, rawBlob);
-
-      const dt = new DataTransfer();
-      dt.items.add(new File([blob], 'nobg.webp', { type: 'image/webp' }));
-      nobgInput.files = dt.files;
-    } catch (err) {
-      // Processing failed — clear any partial result and let server fallback run
-      console.warn(
-        '[bg-removal] Processing failed, using server fallback:',
-        err,
-      );
-      nobgInput.value = '';
-    } finally {
-      clearTimeout(stillWorkingTimer);
       fallbackTimers.forEach(clearTimeout);
+      fallbackTimers = [];
       activeProgressHandler = null;
       if (bgStatus) bgStatus.classList.add('hidden');
-      if (submitBtn) submitBtn.disabled = false;
+    };
+
+    let autoMaskPromise = null;
+    if (autoMask) {
+      if (bgStatus) bgStatus.classList.remove('hidden');
+
+      if (bgStatusText && bgStatus?.dataset.textDefault) {
+        bgStatusText.textContent = bgStatus.dataset.textDefault;
+      }
+      if (bgStatusHint && bgStatus?.dataset.textHintTypical) {
+        bgStatusHint.textContent = bgStatus.dataset.textHintTypical;
+      }
+
+      stillWorkingTimer = setTimeout(() => {
+        if (bgStatusHint && bgStatus?.dataset.textHintSlow) {
+          bgStatusHint.textContent = bgStatus.dataset.textHintSlow;
+        }
+      }, 5000);
+
+      // Fallback timeline when progress events are sparse.
+      const fallbackStages = [
+        { delayMs: 700, textKey: 'textDownloading' },
+        { delayMs: 1800, textKey: 'textDecoding' },
+        { delayMs: 3200, textKey: 'textInference' },
+        { delayMs: 5600, textKey: 'textMask' },
+        { delayMs: 7600, textKey: 'textEncoding' },
+      ];
+      let latestProgressEventAt = Date.now();
+      fallbackTimers = fallbackStages.map(({ delayMs, textKey }) =>
+        setTimeout(() => {
+          if (Date.now() - latestProgressEventAt < 1500) return;
+          const stageText = bgStatus?.dataset[textKey];
+          if (stageText && bgStatusText) bgStatusText.textContent = stageText;
+        }, delayMs),
+      );
+
+      activeProgressHandler = (key) => {
+        latestProgressEventAt = Date.now();
+        if (key.startsWith('compute:')) {
+          fallbackTimers.forEach(clearTimeout);
+        }
+        updateStatusText(bgStatus, bgStatusText, key);
+      };
+
+      autoMaskPromise = removeBackground(squareFile, config);
+    } else {
+      hideBgStatus();
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      // Show the scaled image immediately without a mask; if automask is enabled,
+      // autoMaskPromise updates the editor in-place when background removal finishes.
+      const editedBlob = await openMaskEditor(
+        squareFile,
+        squareFile,
+        null,
+        (maskedBlob) => removeBackground(maskedBlob, config),
+        {
+          autoMaskPromise,
+          onAutoMaskSettled: () => {
+            if (runId === activeUploadRunId) hideBgStatus();
+          },
+        },
+      );
+
+      if (runId !== activeUploadRunId) return;
+
+      if (!editedBlob) {
+        // User dismissed/cancelled the dialog without applying.
+        photoInput.value = '';
+        nobgInput.value = '';
+        pendingCropParam = null;
+        return;
+      }
+
+      const dt = new DataTransfer();
+      dt.items.add(new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
+      nobgInput.files = dt.files;
+
+      if (editedBlob.cropRect) {
+        const { x, y, size } = editedBlob.cropRect;
+        pendingCropParam = `${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.click();
+      }
+    } catch (err) {
+      console.warn('[bg-removal] Processing failed:', err);
+      nobgInput.value = '';
+      pendingCropParam = null;
+    } finally {
+      if (runId === activeUploadRunId) {
+        hideBgStatus();
+      }
     }
   });
 
@@ -204,38 +293,90 @@ export const wireUpEditMaskBtn = async (
 
   btn.addEventListener('click', async () => {
     btn.disabled = true;
+    const dialog = document.getElementById('maskEditorDialog');
+    const section = document.getElementById('maskEditorSection');
+    const canvas = document.getElementById('maskEditorCanvas');
+    const bgStatus = document.getElementById('bgStatus');
+    const bgStatusText = document.getElementById('bgStatusText');
+    const bgStatusHint = document.getElementById('bgStatusHint');
+
+    // Open the dialog immediately with a loading overlay so the tap feels instant.
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    if (bgStatusText) {
+      bgStatusText.textContent = bgStatus?.dataset.textDecoding || 'Loading image…';
+    }
+    if (bgStatusHint) bgStatusHint.textContent = '';
+    if (bgStatus) bgStatus.classList.remove('hidden');
+    if (dialog && !dialog.open) dialog.showModal();
+
+    let aborted = false;
+    const onEarlyClose = () => {
+      aborted = true;
+    };
+    dialog?.addEventListener('close', onEarlyClose, { once: true });
+
     try {
-      const [origResp, nobgResp] = await Promise.all([
+      const [origResp, nobgResp, cropResp] = await Promise.all([
         fetch(`/file/${fileName}`),
-        fetch(`/file/nobg/${fileName}`),
+        fetch(`/file/nobg-full/${fileName}`, { cache: 'no-store' }),
+        fetch(`/file/crop/${fileName}`, { cache: 'no-store' }).catch(() => null),
       ]);
-      const origBlob = await origResp.blob();
-      const nobgBlob = await nobgResp.blob();
+      const [origBlob, nobgBlob] = await Promise.all([
+        origResp.blob(),
+        nobgResp.blob(),
+      ]);
+      let initialCrop = null;
+      if (cropResp?.ok) {
+        initialCrop = await cropResp.json().catch(() => null);
+      }
 
       // Square-pad the original to match the layout used during initial upload,
       // so the restore brush samples from the correct pixel positions.
       const squaredBlob = await squarePadBlob(origBlob);
-      const squaredFile = new File([squaredBlob], fileName, { type: 'image/png' });
+      if (aborted) return;
 
-      const editedBlob = await openMaskEditor(squaredFile, nobgBlob);
+      dialog?.removeEventListener('close', onEarlyClose);
+      if (bgStatus) bgStatus.classList.add('hidden');
 
-      // openMaskEditor resolves with the exact nobgBlob reference on Skip.
-      if (editedBlob === nobgBlob) return;
+      const squaredFile = new File([squaredBlob], fileName, { type: 'image/webp' });
+
+      const editedBlob = await openMaskEditor(
+        squaredFile,
+        nobgBlob,
+        initialCrop,
+        (maskedBlob) => removeBackground(maskedBlob, config),
+      );
+
+      // openMaskEditor resolves with null on Cancel/Close or the exact nobgBlob reference on Skip.
+      if (!editedBlob || editedBlob === nobgBlob) return;
 
       const formData = new FormData();
       formData.append('nobgPhoto', new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
-      await fetch(nobgUploadUrl, { method: 'POST', body: formData });
+      let targetUrl = nobgUploadUrl;
+      if (editedBlob.cropRect) {
+        const { x, y, size } = editedBlob.cropRect;
+        const sep = targetUrl.includes('?') ? '&' : '?';
+        targetUrl = `${targetUrl}${sep}crop=${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
+      }
+      await fetch(targetUrl, { method: 'POST', body: formData });
+      // Refresh the browser's cached nobg entries so list views show the edit immediately.
+      fetch(`/file/nobg/${fileName}`, { cache: 'reload' }).catch(() => {});
+      fetch(`/file/nobg-full/${fileName}`, { cache: 'reload' }).catch(() => {});
 
-      // Display the edited result directly from the in-memory blob — avoids
-      // any browser cache serving the old nobg image after the POST.
+      // Display the server-cropped result (nobg is served with Cache-Control: no-store).
       const img = btn.closest('figure')?.querySelector('img');
       if (img) {
-        const objectUrl = URL.createObjectURL(editedBlob);
-        img.src = objectUrl;
+        img.src = `/file/nobg/${fileName}?t=${Date.now()}`;
       }
     } catch (err) {
       console.warn('[edit-mask] Failed:', err);
     } finally {
+      dialog?.removeEventListener('close', onEarlyClose);
+      if (bgStatus) bgStatus.classList.add('hidden');
       btn.disabled = false;
     }
   });
