@@ -267,5 +267,23 @@
         form.appendChild(input);
       });
     };
+
+    const filterModal = document.getElementById('filter-modal');
+    filterModal?.addEventListener('pointerdown', (e) => {
+      const label = e.target.closest('label');
+      const radio = label?.querySelector('input[type="radio"]');
+      if (radio) {
+        radio.dataset.wasChecked = radio.checked ? '1' : '';
+      }
+    });
+    filterModal?.addEventListener('click', (e) => {
+      const radio = e.target;
+      if (radio instanceof HTMLInputElement && radio.type === 'radio') {
+        if (radio.dataset.wasChecked === '1') {
+          radio.checked = false;
+        }
+        delete radio.dataset.wasChecked;
+      }
+    });
   })();
 </script>
