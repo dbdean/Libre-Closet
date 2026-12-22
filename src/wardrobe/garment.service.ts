@@ -140,10 +140,17 @@ export class GarmentService {
       .filter(Boolean);
     const includes: string[] = [];
     const excludes: string[] = [];
+    let includeNone = false;
+    let excludeNone = false;
     for (const item of items) {
       const negated = item.startsWith('!');
       const rawVal = negated ? item.slice(1).trim() : item;
       if (!rawVal) continue;
+      if (rawVal === '__none__') {
+        if (negated) excludeNone = true;
+        else includeNone = true;
+        continue;
+      }
       const val = normalize ? normalize(rawVal) : rawVal;
       if (!val) continue;
       if (negated) {
@@ -153,6 +160,16 @@ export class GarmentService {
       }
     }
     const conditions: FilterQuery<Garment>[] = [];
+    if (includeNone) {
+      conditions.push({
+        $or: [{ [field]: null }, { [field]: '' }],
+      } as FilterQuery<Garment>);
+    }
+    if (excludeNone) {
+      conditions.push({
+        $and: [{ [field]: { $ne: null } }, { [field]: { $ne: '' } }],
+      } as FilterQuery<Garment>);
+    }
     if (includes.length === 1) {
       conditions.push({ [field]: includes[0] } as FilterQuery<Garment>);
     } else if (includes.length > 1) {
