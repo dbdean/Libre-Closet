@@ -324,7 +324,9 @@
     const SORT_STORAGE_KEY = 'wardrobeSort';
     const FILTER_KEYS = ['keyword', 'category', 'color', 'size', 'archived', 'archiveReason', 'tag'];
     const sortSelect = document.getElementById('wardrobe-sort');
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(
+      window.location.pathname === '/wardrobe' ? window.location.search : '',
+    );
     const ownerScope = params.get('ownerId') || 'self';
     const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
 
@@ -543,7 +545,7 @@
     } catch (_) {}
 
     if (redirectNeeded) {
-      window.location.replace(window.location.pathname + '?' + params.toString());
+      window.location.replace('/wardrobe?' + params.toString());
       return;
     }
 

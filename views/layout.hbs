@@ -77,6 +77,41 @@ https://nestjs-i18n.com/quick-start --}}
     <script>
       window.KNOWN_COLORS = new Set({{{knownColors}}});
     </script>
+    <script>
+      (function () {
+        var lastUrl = location.href;
+        var isSubOrSelf = function (refPath, curPath) {
+          return refPath === curPath || refPath.startsWith(curPath + '/');
+        };
+        var recordBack = function (fromUrl, toUrl) {
+          try {
+            var from = new URL(fromUrl);
+            var to = new URL(toUrl);
+            if (from.origin === to.origin && !isSubOrSelf(from.pathname, to.pathname)) {
+              sessionStorage.setItem('lc_back:' + to.pathname, fromUrl);
+            }
+          } catch (_) {}
+        };
+        document.addEventListener('htmx:pushedIntoHistory', function () {
+          var nextUrl = location.href;
+          if (nextUrl !== lastUrl) {
+            window.__lcBoostedNav = true;
+            recordBack(lastUrl, nextUrl);
+            lastUrl = nextUrl;
+            var link = document.querySelector('[data-back-link]');
+            if (link) {
+              try {
+                var saved = sessionStorage.getItem('lc_back:' + location.pathname);
+                if (saved) link.setAttribute('href', saved);
+              } catch (_) {}
+            }
+          }
+        });
+        window.addEventListener('popstate', function () {
+          lastUrl = location.href;
+        });
+      })();
+    </script>
   </head>
 
   {{! hx-boost 'automagically' replaces all anchor tags with htmx logic that

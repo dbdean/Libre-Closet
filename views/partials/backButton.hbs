@@ -20,34 +20,42 @@
 </a>
 <script>
   (function () {
-    const key = 'lc_back:' + location.pathname;
-    const isSubOrSelf = (refPath) =>
-      refPath === location.pathname || refPath.startsWith(location.pathname + '/');
-    try {
-      if (document.referrer) {
-        const ref = new URL(document.referrer);
-        if (ref.origin === location.origin && !isSubOrSelf(ref.pathname)) {
-          sessionStorage.setItem(key, document.referrer);
-        }
-      }
-    } catch {}
-    const link = document.querySelector('[data-back-link]');
-    if (!link) return;
-    link.addEventListener('click', function (e) {
+    const isSubOrSelf = (refPath, curPath) =>
+      refPath === curPath || refPath.startsWith(curPath + '/');
+    const getKey = () => 'lc_back:' + location.pathname;
+    if (!window.__lcBoostedNav) {
       try {
         if (document.referrer) {
           const ref = new URL(document.referrer);
-          if (ref.origin === location.origin && !isSubOrSelf(ref.pathname)) {
-            e.preventDefault();
-            history.back();
-            return;
+          if (ref.origin === location.origin && !isSubOrSelf(ref.pathname, location.pathname)) {
+            sessionStorage.setItem(getKey(), document.referrer);
           }
         }
+      } catch {}
+    }
+    window.__lcBoostedNav = false;
+    const link = document.querySelector('[data-back-link]');
+    if (!link) return;
+    try {
+      const saved = sessionStorage.getItem(getKey());
+      if (saved) {
+        link.setAttribute('href', saved);
+      }
+    } catch {}
+    link.addEventListener('click', function (e) {
+      try {
+        const key = getKey();
         const saved = sessionStorage.getItem(key);
         if (saved) {
-          e.preventDefault();
           sessionStorage.removeItem(key);
-          location.href = saved;
+          return;
+        }
+        if (document.referrer) {
+          const ref = new URL(document.referrer);
+          if (ref.origin === location.origin && !isSubOrSelf(ref.pathname, location.pathname)) {
+            e.preventDefault();
+            history.back();
+          }
         }
       } catch {}
     });
