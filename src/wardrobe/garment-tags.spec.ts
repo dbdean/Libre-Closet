@@ -85,6 +85,28 @@ describe('GarmentService (tags)', () => {
         expect.objectContaining({ populate: ['photo', 'tags'] }),
       );
     });
+
+    it('supports excluded tags prefixed with ! via $none', async () => {
+      await service.findAll(1, {
+        tag: ['gender_presentation:femme', '!season:winter'],
+      });
+
+      expect(garmentRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          owner: { id: 1 },
+          archived: false,
+          $and: [
+            { tags: { namespace: 'gender_presentation', value: 'femme' } },
+            {
+              tags: {
+                $none: { namespace: 'season', value: 'winter' },
+              },
+            },
+          ],
+        }),
+        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+      );
+    });
   });
 
   describe('findAvailableFilters', () => {
