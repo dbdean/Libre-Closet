@@ -541,10 +541,24 @@ export function openMaskEditor(
       const rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || canvas.width <= 0) return;
 
-      const left = Math.max(8, Math.min(window.innerWidth - LOUPE_CSS_SIZE - 8, clientX - LOUPE_CSS_SIZE / 2));
-      let top = clientY - LOUPE_CSS_SIZE - 28;
+      const LOUPE_GAP = 60;
+      let left = Math.max(8, Math.min(window.innerWidth - LOUPE_CSS_SIZE - 8, clientX - LOUPE_CSS_SIZE / 2));
+      let top = clientY - LOUPE_CSS_SIZE - LOUPE_GAP;
       if (top < 8) {
-        top = Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY + 44);
+        // Near the top edge, move the loupe to the side of the finger with more room so it stays clear.
+        const rightCandidate = clientX + LOUPE_GAP;
+        const leftCandidate = clientX - LOUPE_CSS_SIZE - LOUPE_GAP;
+        const fitsRight = rightCandidate + LOUPE_CSS_SIZE <= window.innerWidth - 8;
+        const fitsLeft = leftCandidate >= 8;
+        if (fitsLeft && (!fitsRight || clientX >= window.innerWidth - clientX)) {
+          left = leftCandidate;
+          top = Math.max(8, Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY - LOUPE_CSS_SIZE / 2));
+        } else if (fitsRight) {
+          left = rightCandidate;
+          top = Math.max(8, Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY - LOUPE_CSS_SIZE / 2));
+        } else {
+          top = Math.min(window.innerHeight - LOUPE_CSS_SIZE - 8, clientY + LOUPE_GAP);
+        }
       }
       loupe.style.left = `${Math.round(left)}px`;
       loupe.style.top = `${Math.round(top)}px`;
