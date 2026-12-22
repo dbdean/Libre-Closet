@@ -236,6 +236,18 @@
     const ownerScope = params.get('ownerId') || 'self';
     const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
 
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest('a.badge[href^="/wardrobe"]');
+      if (!chip) return;
+      try {
+        const nextParams = new URL(chip.href, window.location.origin).searchParams;
+        const stillHasFilter = FILTER_KEYS.some((k) => nextParams.getAll(k).some(Boolean));
+        if (!stillHasFilter) {
+          localStorage.removeItem(FILTER_STORAGE_KEY);
+        }
+      } catch (_) {}
+    });
+
     const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
     try {
       if (hasAnyFilterKey) {
