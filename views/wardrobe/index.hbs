@@ -111,7 +111,7 @@
     {{#each activeTags}}
     <a href="{{this.removeUrl}}"
       class="badge badge-primary badge-sm gap-1 cursor-pointer no-underline">
-      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
+      {{this.value}} &times;
     </a>
     {{/each}}
 
