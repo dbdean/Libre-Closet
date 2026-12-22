@@ -72,20 +72,20 @@
 
     {{#each activeCategoryChips}}
     <a href="{{this.removeUrl}}"
-      class="badge {{#if this.negated}}badge-error{{else}}badge-primary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
+      {{#if this.negated}}<s>{{this.label}}</s>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#each activeColorChips}}
     <a href="{{this.removeUrl}}"
-      class="badge {{#if this.negated}}badge-error{{else}}badge-secondary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
+      {{#if this.negated}}<s>{{this.label}}</s>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#each activeSizeChips}}
     <a href="{{this.removeUrl}}"
-      class="badge {{#if this.negated}}badge-error{{else}}badge-accent{{/if}} badge-sm gap-1 cursor-pointer no-underline">
-      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.negated}}<s>{{this.label}}</s>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#if search.archived}}
@@ -243,14 +243,13 @@
       const activeClasses = (btn.dataset.activeClass || '').split(' ').filter(Boolean);
       btn.classList.remove(
         'badge-outline',
-        'badge-error', 'bg-error', 'text-error-content', 'border-error',
         ...activeClasses
       );
       if (state === 'include') {
         btn.classList.add(...activeClasses);
         textEl?.classList.remove('line-through');
       } else if (state === 'exclude') {
-        btn.classList.add('badge-error', 'bg-error', 'text-error-content', 'border-error');
+        btn.classList.add(...activeClasses);
         textEl?.classList.add('line-through');
       } else {
         btn.classList.add('badge-outline');
