@@ -159,8 +159,12 @@
 
 {{!-- Filter modal --}}
 <dialog id="filter-modal" class="modal modal-bottom sm:modal-middle">
-  <div class="modal-box">
-    <h3 class="font-bold text-lg mb-4">{{t 'lang.FILTERS'}}</h3>
+  <div class="modal-box flex flex-col max-h-[85dvh] p-0 overflow-hidden">
+    <div class="px-6 pt-5 pb-3 shrink-0 border-b border-base-300">
+      <h3 class="font-bold text-lg">{{t 'lang.FILTERS'}}</h3>
+    </div>
+
+    <div class="px-6 pt-4 overflow-y-auto flex-1">
 
     {{!-- Garment Type --}}
     <div class="mb-5" data-tag-filter-group>
@@ -228,7 +232,9 @@
       </div>
     </div>
 
-    <div class="modal-action">
+    </div>
+
+    <div class="modal-action mt-0 px-6 py-3 border-t border-base-300 bg-base-100 shrink-0">
       <button type="button"
         class="btn btn-ghost btn-sm"
         _="on click
