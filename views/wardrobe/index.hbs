@@ -82,19 +82,19 @@
     {{#each activeCategoryChips}}
     <a href="{{this.removeUrl}}"
       class="badge {{#if this.negated}}badge-error{{else}}badge-primary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#each activeColorChips}}
     <a href="{{this.removeUrl}}"
       class="badge {{#if this.negated}}badge-error{{else}}badge-secondary{{/if}} badge-sm gap-1 cursor-pointer capitalize no-underline">
-      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#each activeSizeChips}}
     <a href="{{this.removeUrl}}"
       class="badge {{#if this.negated}}badge-error{{else}}badge-accent{{/if}} badge-sm gap-1 cursor-pointer no-underline">
-      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
+      {{#if this.negated}}<span class="line-through">{{this.label}}</span>{{else}}{{this.label}}{{/if}} &times;
     </a>
     {{/each}}
     {{#if search.archiveReason}}
@@ -184,7 +184,6 @@
           data-filter-value="{{this.value}}"
           data-active-class="badge-primary bg-primary text-primary-content border-primary"
           data-filter-state="off">
-          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
           <span data-label-text>{{this.label}}</span>
         </button>
         {{/each}}
@@ -203,7 +202,6 @@
           data-filter-value="{{this.value}}"
           data-active-class="badge-secondary bg-secondary text-secondary-content border-secondary"
           data-filter-state="off">
-          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
           <span data-label-text>{{this.label}}</span>
         </button>
         {{/each}}
@@ -223,7 +221,6 @@
           data-filter-value="{{this}}"
           data-active-class="badge-accent bg-accent text-accent-content border-accent"
           data-filter-state="off">
-          <span class="hidden opacity-80 text-[10px] uppercase tracking-tight" data-not-prefix>not</span>
           <span data-label-text>{{this}}</span>
         </button>
         {{/each}}
@@ -318,7 +315,6 @@
 
     function applyFilterBtnVisual(btn, state) {
       btn.dataset.filterState = state;
-      const notEl = btn.querySelector('[data-not-prefix]');
       const textEl = btn.querySelector('[data-label-text]');
       const activeClasses = (btn.dataset.activeClass || '').split(' ').filter(Boolean);
       btn.classList.remove(
@@ -328,15 +324,12 @@
       );
       if (state === 'include') {
         btn.classList.add(...activeClasses);
-        notEl?.classList.add('hidden');
         textEl?.classList.remove('line-through');
       } else if (state === 'exclude') {
         btn.classList.add('badge-error', 'bg-error', 'text-error-content', 'border-error');
-        notEl?.classList.remove('hidden');
         textEl?.classList.add('line-through');
       } else {
         btn.classList.add('badge-outline');
-        notEl?.classList.add('hidden');
         textEl?.classList.remove('line-through');
       }
     }
