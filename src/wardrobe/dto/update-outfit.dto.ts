@@ -4,4 +4,5 @@ export interface UpdateOutfitDto {
   name?: string;
   notes?: string;
   slots?: OutfitSlot[];
+  tags?: string | string[];
 }

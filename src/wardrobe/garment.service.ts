@@ -20,16 +20,15 @@ import { SearchGarmentDto } from './dto/search-garment.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
+import {
+  buildTagFilterConditions,
+  groupTags,
+  ParsedTag,
+  parseTagStrings,
+  TagGroup,
+} from './tag.util';
 
-export interface ParsedTag {
-  namespace?: string;
-  value: string;
-}
-
-export interface TagGroup {
-  namespace: string | null;
-  values: string[];
-}
+export type { ParsedTag, TagGroup };
 
 const CANONICAL_SIZES = [
   'XX-Small',
@@ -68,49 +67,10 @@ export class GarmentService {
   }
 
   parseTagStrings(raw?: string | string[]): ParsedTag[] {
-    if (!raw) return [];
-    let items: string[];
-    if (Array.isArray(raw)) {
-      items = raw;
-    } else {
-      const trimmed = raw.trim();
-      if (trimmed.startsWith('[')) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          items = Array.isArray(parsed) ? parsed.map(String) : [raw];
-        } catch {
-          items = [raw];
-        }
-      } else {
-        items = [raw];
-      }
-    }
-
-    const seen = new Set<string>();
-    const result: ParsedTag[] = [];
-    for (const item of items) {
-      const trimmed = item.trim();
-      if (!trimmed) continue;
-      const colonIdx = trimmed.indexOf(':');
-      let namespace: string | undefined;
-      let value: string;
-      if (colonIdx !== -1) {
-        const ns = trimmed.slice(0, colonIdx).trim();
-        value = trimmed.slice(colonIdx + 1).trim();
-        namespace = ns.length > 0 ? ns : undefined;
-      } else {
-        value = trimmed;
-      }
-      if (!value) continue;
-      const dedupeKey = `${(namespace ?? '').toLowerCase()}::${value.toLowerCase()}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-      result.push({ namespace, value });
-    }
-    return result;
+    return parseTagStrings(raw);
   }
 
-  private async resolveOrCreateTags(
+  async resolveOrCreateTags(
     raw: string | string[] | undefined,
     ownerId?: number,
   ): Promise<Tag[]> {
@@ -171,30 +131,7 @@ export class GarmentService {
   ): Promise<Garment[]> {
     const normalizedSize = this.normalizeSize(dto.size);
     const parsedTags = this.parseTagStrings(dto.tag);
-    const tagAndConditions: FilterQuery<Garment>[] = [];
-    if (parsedTags.length > 0) {
-      const byNs = new Map<string, ParsedTag[]>();
-      for (const t of parsedTags) {
-        const key = (t.namespace ?? '').toLowerCase();
-        const list = byNs.get(key) ?? [];
-        list.push(t);
-        byNs.set(key, list);
-      }
-      for (const group of byNs.values()) {
-        if (group.length === 1) {
-          const t = group[0];
-          tagAndConditions.push({
-            tags: { namespace: t.namespace ?? null, value: t.value },
-          });
-        } else {
-          tagAndConditions.push({
-            $or: group.map((t) => ({
-              tags: { namespace: t.namespace ?? null, value: t.value },
-            })),
-          });
-        }
-      }
-    }
+    const tagAndConditions = buildTagFilterConditions<Garment>(parsedTags);
 
     const searchConditions: FilterQuery<Garment> = {
       ...(dto.category ? { category: dto.category } : {}),
@@ -399,31 +336,15 @@ export class GarmentService {
       ...new Set(garments.map((g) => g.category).filter(Boolean)),
     ].sort();
 
-    const tagMap = new Map<string | null, Set<string>>();
-    for (const g of garments) {
-      for (const tag of g.tags.getItems()) {
-        const ns = tag.namespace ?? null;
-        let set = tagMap.get(ns);
-        if (!set) {
-          set = new Set<string>();
-          tagMap.set(ns, set);
-        }
-        set.add(tag.value);
-      }
-    }
-    const tagGroups: TagGroup[] = [...tagMap.entries()]
-      .sort(([a], [b]) => {
-        if (a === null && b === null) return 0;
-        if (a === null) return 1;
-        if (b === null) return -1;
-        return a.localeCompare(b);
-      })
-      .map(([namespace, values]) => ({
-        namespace,
-        values: [...values].sort((a, b) => a.localeCompare(b)),
-      }));
+    const tagGroups = groupTags(garments.flatMap((g) => g.tags.getItems()));
 
     return { brands, sizes, categories, tagGroups };
+  }
+
+  async findAllTagGroups(userId?: number): Promise<TagGroup[]> {
+    const where = userId != null ? { owner: { id: userId } } : { owner: null };
+    const tags = await this.tagRepository.find(where);
+    return groupTags(tags);
   }
 
   async update(

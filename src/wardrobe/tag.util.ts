@@ -1,0 +1,183 @@
+import { FilterQuery } from '@mikro-orm/core';
+
+export interface ParsedTag {
+  namespace?: string;
+  value: string;
+}
+
+export interface TagGroup {
+  namespace: string | null;
+  values: string[];
+}
+
+export interface TagBadge {
+  raw: string;
+  namespace: string | null;
+  value: string;
+  filterUrl: string;
+}
+
+export interface ActiveTagChip {
+  raw: string;
+  namespace?: string;
+  value: string;
+  removeUrl: string;
+}
+
+/**
+ * Parse raw tag inputs (single string, array, or JSON-encoded array) into
+ * deduplicated `{ namespace, value }` pairs.
+ */
+export function parseTagStrings(raw?: string | string[]): ParsedTag[] {
+  if (!raw) return [];
+  let items: string[];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        items = Array.isArray(parsed) ? parsed.map(String) : [raw];
+      } catch {
+        items = [raw];
+      }
+    } else {
+      items = [raw];
+    }
+  }
+
+  const seen = new Set<string>();
+  const result: ParsedTag[] = [];
+  for (const item of items) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(':');
+    let namespace: string | undefined;
+    let value: string;
+    if (colonIdx !== -1) {
+      const ns = trimmed.slice(0, colonIdx).trim();
+      value = trimmed.slice(colonIdx + 1).trim();
+      namespace = ns.length > 0 ? ns : undefined;
+    } else {
+      value = trimmed;
+    }
+    if (!value) continue;
+    const dedupeKey = `${(namespace ?? '').toLowerCase()}::${value.toLowerCase()}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    result.push({ namespace, value });
+  }
+  return result;
+}
+
+export function formatTagRaw(tag: {
+  namespace?: string | null;
+  value: string;
+}): string {
+  return tag.namespace ? `${tag.namespace}:${tag.value}` : tag.value;
+}
+
+/**
+ * Build MikroORM filter conditions for tag filtering:
+ * OR within the same namespace, AND across different namespaces.
+ */
+export function buildTagFilterConditions<T>(
+  parsedTags: ParsedTag[],
+): FilterQuery<T>[] {
+  if (parsedTags.length === 0) return [];
+  const byNs = new Map<string, ParsedTag[]>();
+  for (const t of parsedTags) {
+    const key = (t.namespace ?? '').toLowerCase();
+    const list = byNs.get(key) ?? [];
+    list.push(t);
+    byNs.set(key, list);
+  }
+  const conditions: FilterQuery<T>[] = [];
+  for (const group of byNs.values()) {
+    if (group.length === 1) {
+      const t = group[0];
+      conditions.push({
+        tags: { namespace: t.namespace ?? null, value: t.value },
+      } as FilterQuery<T>);
+    } else {
+      conditions.push({
+        $or: group.map((t) => ({
+          tags: { namespace: t.namespace ?? null, value: t.value },
+        })),
+      } as FilterQuery<T>);
+    }
+  }
+  return conditions;
+}
+
+/**
+ * Group tags by namespace (sorted alphabetically, ungrouped `null` last).
+ */
+export function groupTags(
+  tags: Iterable<{ namespace?: string | null; value: string }>,
+): TagGroup[] {
+  const tagMap = new Map<string | null, Set<string>>();
+  for (const tag of tags) {
+    const ns = tag.namespace ?? null;
+    let set = tagMap.get(ns);
+    if (!set) {
+      set = new Set<string>();
+      tagMap.set(ns, set);
+    }
+    set.add(tag.value);
+  }
+  return [...tagMap.entries()]
+    .sort(([a], [b]) => {
+      if (a === null && b === null) return 0;
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return a.localeCompare(b);
+    })
+    .map(([namespace, values]) => ({
+      namespace,
+      values: [...values].sort((a, b) => a.localeCompare(b)),
+    }));
+}
+
+export function formatTagsForView(
+  tags: Iterable<{ namespace?: string | null; value: string }>,
+  basePath: string,
+): TagBadge[] {
+  return [...tags].map((t) => {
+    const raw = formatTagRaw(t);
+    const params = new URLSearchParams({ tag: raw });
+    return {
+      raw,
+      namespace: t.namespace ?? null,
+      value: t.value,
+      filterUrl: `${basePath}?${params.toString()}`,
+    };
+  });
+}
+
+export function buildActiveTagChips(
+  parsedTags: ParsedTag[],
+  basePath: string,
+): { activeTags: ActiveTagChip[]; activeTagKeys: string[] } {
+  const activeTags = parsedTags.map((t, idx) => {
+    const raw = formatTagRaw(t);
+    const params = new URLSearchParams();
+    parsedTags.forEach((other, otherIdx) => {
+      if (otherIdx !== idx) {
+        params.append('tag', formatTagRaw(other));
+      }
+    });
+    const qs = params.toString();
+    return {
+      raw,
+      namespace: t.namespace,
+      value: t.value,
+      removeUrl: qs ? `${basePath}?${qs}` : basePath,
+    };
+  });
+  return {
+    activeTags,
+    activeTagKeys: activeTags.map((t) => t.raw),
+  };
+}
