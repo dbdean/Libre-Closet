@@ -262,6 +262,18 @@
       {{/if}}
     </div>
   </div>
+  {{!-- New Outfit --}}
+  {{#unless viewOwner}}{{#if canEdit}}{{#unless garment.archived}}
+  <div class="flex gap-2 mb-6">
+    <a
+      href="/outfits/new?garmentId={{garment.id}}&returnTo=/wardrobe/{{garment.id}}"
+      class="btn btn-outline btn-sm flex-1"
+    >
+      + {{t 'lang.NEW_OUTFIT'}}
+    </a>
+  </div>
+  {{/unless}}{{/if}}{{/unless}}
+
   {{!-- Edit --}} {{#if canEdit}}
   <div class="flex gap-2 mb-6">
     <a
