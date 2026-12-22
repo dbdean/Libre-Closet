@@ -112,20 +112,21 @@ export function buildTagFilterConditions<T>(
 }
 
 /**
- * Group tags by namespace (sorted alphabetically, ungrouped `null` last).
+ * Group tags by namespace (sorted alphabetically, ungrouped `null` last),
+ * with values ordered by descending usage count (alphabetical tie-breaker).
  */
 export function groupTags(
   tags: Iterable<{ namespace?: string | null; value: string }>,
 ): TagGroup[] {
-  const tagMap = new Map<string | null, Set<string>>();
+  const tagMap = new Map<string | null, Map<string, number>>();
   for (const tag of tags) {
     const ns = tag.namespace ?? null;
-    let set = tagMap.get(ns);
-    if (!set) {
-      set = new Set<string>();
-      tagMap.set(ns, set);
+    let counts = tagMap.get(ns);
+    if (!counts) {
+      counts = new Map<string, number>();
+      tagMap.set(ns, counts);
     }
-    set.add(tag.value);
+    counts.set(tag.value, (counts.get(tag.value) ?? 0) + 1);
   }
   return [...tagMap.entries()]
     .sort(([a], [b]) => {
@@ -134,9 +135,13 @@ export function groupTags(
       if (b === null) return -1;
       return a.localeCompare(b);
     })
-    .map(([namespace, values]) => ({
+    .map(([namespace, counts]) => ({
       namespace,
-      values: [...values].sort((a, b) => a.localeCompare(b)),
+      values: [...counts.entries()]
+        .sort(([aVal, aCount], [bVal, bCount]) =>
+          bCount !== aCount ? bCount - aCount : aVal.localeCompare(bVal),
+        )
+        .map(([val]) => val),
     }));
 }
 

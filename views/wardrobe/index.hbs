@@ -173,23 +173,7 @@
     {{/if}}
 
     {{!-- Tags (grouped by namespace) --}}
-    {{#each tagGroups}}
-    <div class="mb-5">
-      <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">
-        {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
-      </h4>
-      <div class="flex flex-wrap gap-2">
-        {{#each this.values}}
-        <label class="cursor-pointer">
-          <input type="checkbox" name="modal-tag"
-            value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
-            class="hidden peer">
-          <span class="badge badge-outline peer-checked:badge-primary peer-checked:bg-primary peer-checked:text-primary-content peer-checked:border-primary select-none">{{this}}</span>
-        </label>
-        {{/each}}
-      </div>
-    </div>
-    {{/each}}
+    {{> tagFilterGroups tagGroups=tagGroups activeTagKeys=activeTagKeys inputName="modal-tag"}}
 
     {{!-- Archived --}}
     <div class="mb-5">
