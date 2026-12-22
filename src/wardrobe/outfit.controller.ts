@@ -49,7 +49,7 @@ export class OutfitController {
   async index(
     @Req() req: FastifyRequest,
     @Query('sort') sort?: OutfitSort,
-    @Query() query: { tag?: string | string[] } = {},
+    @Query() query: { tag?: string | string[]; keyword?: string } = {},
   ) {
     const userId = this.userId(req);
     const parsedTags = parseTagStrings(query.tag);
@@ -58,7 +58,10 @@ export class OutfitController {
       '/outfits',
     );
     const [outfitList, tagGroups] = await Promise.all([
-      this.outfitService.findAll(userId, sort, { tag: query.tag }),
+      this.outfitService.findAll(userId, sort, {
+        tag: query.tag,
+        keyword: query.keyword,
+      }),
       this.outfitService.findAvailableTagGroups(userId),
     ]);
     const wornDatesMap = await this.calendarService.getWornDatesByOutfitIds(
@@ -83,6 +86,7 @@ export class OutfitController {
     return {
       outfits,
       sort: sort || 'newest',
+      keyword: query.keyword?.trim() || '',
       tagGroups,
       activeTags,
       activeTagKeys,

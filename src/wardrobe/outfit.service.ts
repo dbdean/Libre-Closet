@@ -57,13 +57,24 @@ export class OutfitService {
   async findAll(
     userId?: number,
     sort?: OutfitSort,
-    dto: { tag?: string | string[] } = {},
+    dto: { tag?: string | string[]; keyword?: string } = {},
   ): Promise<OutfitWithSortLabel[]> {
     const parsedTags = parseTagStrings(dto.tag);
     const tagAndConditions = buildTagFilterConditions<Outfit>(parsedTags);
+    const trimmedKeyword = dto.keyword?.trim();
     const where: FilterQuery<Outfit> = {
       ...(userId != null ? { owner: { id: userId } } : { owner: null }),
       ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
+      ...(trimmedKeyword
+        ? {
+            $or: [
+              { name: { $like: `%${trimmedKeyword}%` } },
+              { notes: { $like: `%${trimmedKeyword}%` } },
+              { garments: { name: { $like: `%${trimmedKeyword}%` } } },
+              { tags: { value: { $like: `%${trimmedKeyword}%` } } },
+            ],
+          }
+        : {}),
     };
     const orderBy = this.resolveOrderBy(sort);
     const outfits: OutfitWithSortLabel[] = await this.outfitRepository.find(
