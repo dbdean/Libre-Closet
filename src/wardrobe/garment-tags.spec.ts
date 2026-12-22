@@ -119,5 +119,41 @@ describe('GarmentService (tags)', () => {
         { namespace: null, values: ['casual', 'summer'] },
       ]);
     });
+
+    it('sorts tag values by descending usage count with alphabetical tie-breaker', async () => {
+      garmentRepo.find.mockResolvedValue([
+        {
+          category: 'top',
+          tags: {
+            getItems: () => [
+              { namespace: 'season', value: 'winter' },
+              { namespace: 'season', value: 'summer' },
+              { namespace: 'season', value: 'autumn' },
+            ],
+          },
+        },
+        {
+          category: 'top',
+          tags: {
+            getItems: () => [
+              { namespace: 'season', value: 'summer' },
+              { namespace: 'season', value: 'autumn' },
+            ],
+          },
+        },
+        {
+          category: 'top',
+          tags: {
+            getItems: () => [{ namespace: 'season', value: 'summer' }],
+          },
+        },
+      ]);
+
+      const filters = await service.findAvailableFilters(1);
+
+      expect(filters.tagGroups).toEqual([
+        { namespace: 'season', values: ['summer', 'autumn', 'winter'] },
+      ]);
+    });
   });
 });

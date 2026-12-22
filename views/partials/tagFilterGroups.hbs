@@ -1,0 +1,60 @@
+{{#each tagGroups}}
+<div class="mb-5" data-tag-filter-group>
+  <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">
+    {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
+  </h4>
+  <div class="flex flex-wrap gap-2" data-tag-filter-list>
+    {{#each this.values}}
+    <label class="cursor-pointer" data-tag-filter-item>
+      <input type="checkbox" name="{{../../inputName}}"
+        value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
+        class="hidden peer">
+      <span class="badge badge-outline peer-checked:badge-primary peer-checked:bg-primary peer-checked:text-primary-content peer-checked:border-primary select-none">{{this}}</span>
+    </label>
+    {{/each}}
+  </div>
+</div>
+{{/each}}
+
+<script>
+  (function () {
+    const LIMIT = 12;
+    const activeKeys = new Set({{{json activeTagKeys}}} || []);
+
+    document.querySelectorAll("input[name='{{inputName}}']").forEach((cb) => {
+      if (activeKeys.has(cb.value)) cb.checked = true;
+    });
+
+    document.querySelectorAll('[data-tag-filter-group]').forEach((group) => {
+      const list = group.querySelector('[data-tag-filter-list]');
+      if (!list || list.dataset.collapsibleInit) return;
+      list.dataset.collapsibleInit = '1';
+
+      const items = Array.from(list.querySelectorAll('[data-tag-filter-item]'));
+      if (items.length <= LIMIT) return;
+
+      const extraItems = items.slice(LIMIT);
+      const hasCheckedExtra = extraItems.some((el) => el.querySelector('input')?.checked);
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'badge badge-ghost cursor-pointer select-none';
+      const moreLabel = `… (+${extraItems.length})`;
+      const lessLabel = 'Show less';
+
+      let expanded = hasCheckedExtra;
+      const sync = () => {
+        extraItems.forEach((el) => el.classList.toggle('hidden', !expanded));
+        toggleBtn.textContent = expanded ? lessLabel : moreLabel;
+      };
+
+      toggleBtn.addEventListener('click', () => {
+        expanded = !expanded;
+        sync();
+      });
+
+      list.appendChild(toggleBtn);
+      sync();
+    });
+  })();
+</script>
