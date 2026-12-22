@@ -51,11 +51,16 @@ export class OutfitController {
     @I18n() i18n: I18nContext,
     @Query('scheduleDate') scheduleDate?: string,
     @Query('returnTo') returnTo?: string,
+    @Query('garmentId') garmentId?: string,
   ) {
     const garments = await this.garmentService.findAll(this.userId(req));
+    const parsedGarmentId = garmentId ? Number(garmentId) : NaN;
+    const selectedIds = Number.isInteger(parsedGarmentId)
+      ? [parsedGarmentId]
+      : [];
     const categoryRows = this.outfitService.buildCategoryRows(
       garments,
-      [],
+      selectedIds,
       i18n,
     );
     return {
