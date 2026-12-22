@@ -201,6 +201,45 @@ export class OutfitController {
     return reply.redirect(`/outfits/${id}`, 302);
   }
 
+  @Post(':id/selfie')
+  async updateSelfie(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    await this.outfitService.updateSelfie(
+      id,
+      req.files({ limits: { files: 2 } }),
+      this.userId(req),
+    );
+    reply.header('HX-Redirect', `/outfits/${id}?selfieSaved=1`);
+    return reply.send();
+  }
+
+  @Post(':id/selfie/nobg')
+  async updateSelfieNobg(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const nobgPhoto = await req.file();
+    await this.outfitService.updateSelfieNobg(id, nobgPhoto, this.userId(req));
+    reply.header('HX-Redirect', `/outfits/${id}`);
+    return reply.send();
+  }
+
+  @Delete(':id/selfie')
+  @HttpCode(200)
+  async removeSelfie(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    await this.outfitService.removeSelfie(id, this.userId(req));
+    reply.header('HX-Redirect', `/outfits/${id}`);
+    return reply.send();
+  }
+
   @Delete(':id')
   @HttpCode(200)
   async remove(

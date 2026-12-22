@@ -189,11 +189,16 @@ export const wireUpPhotoInput = async () => {
 /**
  * Wires up the edit-mask button on the garment image.
  * Fetches the existing original + nobg images, opens the mask editor,
- * then POSTs only the updated nobg variant to /wardrobe/:id/nobg.
- * @param {string} fileName - The stored filename of the garment photo.
- * @param {number} garmentId - The garment's database ID.
+ * then POSTs only the updated nobg variant to nobgUploadUrl.
+ * @param {string} fileName - The stored filename of the photo.
+ * @param {number} entityId - The entity's database ID.
+ * @param {string} [nobgUploadUrl] - Target URL for the updated nobg variant.
  */
-export const wireUpEditMaskBtn = async (fileName, garmentId) => {
+export const wireUpEditMaskBtn = async (
+  fileName,
+  entityId,
+  nobgUploadUrl = `/wardrobe/${entityId}/nobg`,
+) => {
   const btn = document.getElementById('editMaskBtn');
   if (!btn) return;
 
@@ -219,7 +224,7 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
 
       const formData = new FormData();
       formData.append('nobgPhoto', new File([editedBlob], 'nobg.webp', { type: 'image/webp' }));
-      await fetch(`/wardrobe/${garmentId}/nobg`, { method: 'POST', body: formData });
+      await fetch(nobgUploadUrl, { method: 'POST', body: formData });
 
       // Display the edited result directly from the in-memory blob — avoids
       // any browser cache serving the old nobg image after the POST.
