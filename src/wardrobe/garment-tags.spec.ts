@@ -107,6 +107,24 @@ describe('GarmentService (tags)', () => {
         { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
       );
     });
+
+    it('supports __none__ and !__none__ for unset vs any-tag-set in a namespace', async () => {
+      await service.findAll(1, {
+        tag: ['season:__none__', '!material:__none__'],
+      });
+
+      expect(garmentRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          owner: { id: 1 },
+          archived: false,
+          $and: [
+            { tags: { $none: { namespace: 'season' } } },
+            { tags: { namespace: 'material' } },
+          ],
+        }),
+        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+      );
+    });
   });
 
   describe('findAvailableFilters', () => {

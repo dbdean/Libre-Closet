@@ -21,7 +21,7 @@ import { Payload } from '../auth/dto/payload.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
 import { GarmentService } from './garment.service';
-import { formatTagRaw } from './tag.util';
+import { formatTagChipValue, formatTagRaw } from './tag.util';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
@@ -119,7 +119,7 @@ export class WardrobeController {
       return {
         raw,
         namespace: t.namespace ?? null,
-        value: t.value,
+        value: formatTagChipValue(t),
         negated: Boolean(t.negated),
         removeUrl: `/wardrobe?${params.toString()}`,
       };
