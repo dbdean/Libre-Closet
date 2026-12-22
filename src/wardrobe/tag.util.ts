@@ -88,17 +88,35 @@ export function formatTagRaw(tag: {
   return tag.negated ? `!${base}` : base;
 }
 
+export const NONE_FILTER_VALUE = '__none__';
+
+export function formatTagChipValue(tag: {
+  namespace?: string | null;
+  value: string;
+}): string {
+  if (tag.value === NONE_FILTER_VALUE) {
+    return tag.namespace ? `${tag.namespace}: None` : 'Other: None';
+  }
+  return tag.value;
+}
+
 /**
  * Build MikroORM filter conditions for tag filtering:
  * OR within the same namespace for included tags, AND across namespaces;
  * excluded tags (`negated: true`) require `$none` matching.
+ * `__none__` matches items with no tag in that namespace (or any tag in that namespace when negated).
  */
 export function buildTagFilterConditions<T>(
   parsedTags: ParsedTag[],
 ): FilterQuery<T>[] {
   if (parsedTags.length === 0) return [];
-  const included = parsedTags.filter((t) => !t.negated);
-  const excluded = parsedTags.filter((t) => t.negated);
+  const noneFilters = parsedTags.filter((t) => t.value === NONE_FILTER_VALUE);
+  const included = parsedTags.filter(
+    (t) => !t.negated && t.value !== NONE_FILTER_VALUE,
+  );
+  const excluded = parsedTags.filter(
+    (t) => t.negated && t.value !== NONE_FILTER_VALUE,
+  );
   const byNs = new Map<string, ParsedTag[]>();
   for (const t of included) {
     const key = (t.namespace ?? '').toLowerCase();
@@ -125,6 +143,17 @@ export function buildTagFilterConditions<T>(
     conditions.push({
       tags: { $none: { namespace: t.namespace ?? null, value: t.value } },
     } as FilterQuery<T>);
+  }
+  for (const t of noneFilters) {
+    if (t.negated) {
+      conditions.push({
+        tags: { namespace: t.namespace ?? null },
+      } as FilterQuery<T>);
+    } else {
+      conditions.push({
+        tags: { $none: { namespace: t.namespace ?? null } },
+      } as FilterQuery<T>);
+    }
   }
   return conditions;
 }
@@ -195,7 +224,7 @@ export function buildActiveTagChips(
     return {
       raw,
       namespace: t.namespace,
-      value: t.value,
+      value: formatTagChipValue(t),
       negated: Boolean(t.negated),
       removeUrl: qs ? `${basePath}?${qs}` : basePath,
     };

@@ -4,6 +4,15 @@
     {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
   </h4>
   <div class="flex flex-wrap gap-2" data-tag-filter-list>
+    <button type="button"
+      class="badge badge-outline cursor-pointer select-none gap-1 italic"
+      data-tag-filter-item
+      data-tag-input-name="{{../inputName}}"
+      data-tag-value="{{#if this.namespace}}{{this.namespace}}:__none__{{else}}__none__{{/if}}"
+      data-tag-label="None"
+      data-filter-state="off">
+      <span data-label-text>None</span>
+    </button>
     {{#each this.values}}
     <button type="button"
       class="badge badge-outline cursor-pointer select-none gap-1"
