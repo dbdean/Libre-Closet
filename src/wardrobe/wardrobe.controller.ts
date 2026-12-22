@@ -307,6 +307,7 @@ export class WardrobeController {
         garment.category,
         i18n,
       ),
+      colorsLabel: this.garmentService.resolveColorLabels(garment.color, i18n),
       archiveReasonLabel: this.garmentService.resolveArchiveReasonLabel(
         garment.archiveReason,
         i18n,
