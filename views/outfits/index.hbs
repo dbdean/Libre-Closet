@@ -1,29 +1,11 @@
 {{>navbar}}
 
-<main class="p-4 pt-20 pb-24">
+<main class="p-4 pt-20 pb-36">
   <div class="flex items-center justify-between gap-2 mb-6 px-2">
     <h1 class="text-2xl font-bold">{{t 'lang.OUTFITS'}}</h1>
-    <div class="flex items-center gap-2">
-      <label class="btn btn-ghost btn-xs gap-1 px-2 font-normal shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-        </svg>
-        <select id="outfits-sort" name="sort" aria-label="Sort order"
-          class="bg-transparent border-0 focus:outline-none text-xs font-medium cursor-pointer pr-1 max-w-[10.5rem] truncate">
-          <option value="newest" {{#ifEquals sort 'newest'}}selected{{/ifEquals}}>Newest</option>
-          <option value="oldest" {{#ifEquals sort 'oldest'}}selected{{/ifEquals}}>Oldest</option>
-          <option value="most_worn" {{#ifEquals sort 'most_worn'}}selected{{/ifEquals}}>Most Worn</option>
-          <option value="least_worn" {{#ifEquals sort 'least_worn'}}selected{{/ifEquals}}>Least Worn</option>
-          <option value="last_worn_desc" {{#ifEquals sort 'last_worn_desc'}}selected{{/ifEquals}}>Most Recently Worn</option>
-          <option value="last_worn_asc" {{#ifEquals sort 'last_worn_asc'}}selected{{/ifEquals}}>Least Recently Worn</option>
-          <option value="name_asc" {{#ifEquals sort 'name_asc'}}selected{{/ifEquals}}>Name (A–Z)</option>
-          <option value="name_desc" {{#ifEquals sort 'name_desc'}}selected{{/ifEquals}}>Name (Z–A)</option>
-        </select>
-      </label>
-      <a href="/outfits/new" class="btn btn-primary btn-sm shrink-0"
-        >+ {{t 'lang.BUILD_OUTFIT'}}</a
-      >
-    </div>
+    <a href="/outfits/new" class="btn btn-primary btn-sm shrink-0"
+      >+ {{t 'lang.BUILD_OUTFIT'}}</a
+    >
   </div>
 
   {{#if outfits.length}}
@@ -143,6 +125,28 @@
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
     <span>{{t 'lang.CALENDAR_OUTFIT_ADDED'}}</span>
+  </div>
+</div>
+
+{{!-- Fixed bottom sort bar --}}
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 py-2">
+  <div class="flex flex-wrap items-center gap-2">
+    <label class="btn btn-ghost btn-xs gap-1 px-2 ml-auto font-normal shrink-0">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+      </svg>
+      <select id="outfits-sort" name="sort" aria-label="Sort order"
+        class="bg-transparent border-0 focus:outline-none text-xs font-medium cursor-pointer pr-1 max-w-[10.5rem] truncate">
+        <option value="newest" {{#ifEquals sort 'newest'}}selected{{/ifEquals}}>Newest</option>
+        <option value="oldest" {{#ifEquals sort 'oldest'}}selected{{/ifEquals}}>Oldest</option>
+        <option value="most_worn" {{#ifEquals sort 'most_worn'}}selected{{/ifEquals}}>Most Worn</option>
+        <option value="least_worn" {{#ifEquals sort 'least_worn'}}selected{{/ifEquals}}>Least Worn</option>
+        <option value="last_worn_desc" {{#ifEquals sort 'last_worn_desc'}}selected{{/ifEquals}}>Most Recently Worn</option>
+        <option value="last_worn_asc" {{#ifEquals sort 'last_worn_asc'}}selected{{/ifEquals}}>Least Recently Worn</option>
+        <option value="name_asc" {{#ifEquals sort 'name_asc'}}selected{{/ifEquals}}>Name (A–Z)</option>
+        <option value="name_desc" {{#ifEquals sort 'name_desc'}}selected{{/ifEquals}}>Name (Z–A)</option>
+      </select>
+    </label>
   </div>
 </div>
 
