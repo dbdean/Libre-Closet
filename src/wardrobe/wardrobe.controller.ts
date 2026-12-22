@@ -130,9 +130,13 @@ export class WardrobeController {
       this.garmentService.resolveCategoryLabel(v, i18n),
     );
     const activeColorChips = buildValueChips('color', query.color, (v) =>
-      this.garmentService.resolveColorLabel(v, i18n),
+      v === '__none__'
+        ? 'color: None'
+        : this.garmentService.resolveColorLabel(v, i18n),
     );
-    const activeSizeChips = buildValueChips('size', query.size, (v) => v);
+    const activeSizeChips = buildValueChips('size', query.size, (v) =>
+      v === '__none__' ? 'size: None' : v,
+    );
 
     const availableCategories = filters.categories.map((value) => ({
       value,
