@@ -110,8 +110,8 @@
     {{/if}}
     {{#each activeTags}}
     <a href="{{this.removeUrl}}"
-      class="badge {{#if this.negated}}badge-error{{else}}badge-primary{{/if}} badge-sm gap-1 cursor-pointer no-underline">
-      {{#if this.negated}}<span class="line-through">{{this.value}}</span>{{else}}{{this.value}}{{/if}} &times;
+      class="badge badge-primary badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.negated}}<s>{{this.value}}</s>{{else}}{{this.value}}{{/if}} &times;
     </a>
     {{/each}}
 
