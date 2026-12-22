@@ -1,9 +1,17 @@
 {{>navbar}}
 
 <main class="p-4 pt-20 pb-24">
-  <div class="flex items-center justify-between gap-2 mb-6 px-2">
+  <div class="flex items-center justify-between gap-2 mb-4 px-2">
     <h1 class="text-2xl font-bold">{{t 'lang.OUTFITS'}}</h1>
     <div class="flex items-center gap-2">
+      {{#if tagGroups.length}}
+      <button type="button" _="on click call #outfit-filter-modal.showModal()" class="btn btn-ghost btn-xs gap-1 px-2 font-normal shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+        </svg>
+        {{t 'lang.FILTERS'}}
+      </button>
+      {{/if}}
       <label class="btn btn-ghost btn-xs gap-1 px-2 font-normal shrink-0">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
@@ -25,6 +33,17 @@
       >
     </div>
   </div>
+
+  {{#if activeTags.length}}
+  <div class="flex flex-wrap items-center gap-2 mb-4 px-2">
+    {{#each activeTags}}
+    <a href="{{this.removeUrl}}"
+      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}{{this.value}} &times;
+    </a>
+    {{/each}}
+  </div>
+  {{/if}}
 
   {{#if outfits.length}}
   <div id="outfits-grid" class="flex flex-wrap gap-4 justify-center">
@@ -69,6 +88,15 @@
             class="text-[11px] text-base-content/60 hover:underline"
           >+{{this.extraWornDaysCount}}</a>
           {{/if}}
+        </div>
+        {{/if}}
+        {{#if this.tags.length}}
+        <div class="flex flex-wrap gap-1 mt-1">
+          {{#each this.tags}}
+          <span class="badge badge-outline badge-xs gap-0.5">
+            {{#if this.namespace}}<span class="opacity-60">{{this.namespace}}:</span>{{/if}}{{this.value}}
+          </span>
+          {{/each}}
         </div>
         {{/if}}
         <a href="/outfits/{{this.id}}" class="flex flex-wrap gap-1 mt-1">
@@ -283,4 +311,78 @@
   })();
 </script>
 
+<dialog id="outfit-filter-modal" class="modal modal-bottom sm:modal-middle">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg mb-4">{{t 'lang.FILTERS'}}</h3>
+
+    {{#each tagGroups}}
+    <div class="mb-5">
+      <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">
+        {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
+      </h4>
+      <div class="flex flex-wrap gap-2">
+        {{#each this.values}}
+        <label class="cursor-pointer">
+          <input type="checkbox" name="modal-outfit-tag"
+            value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
+            class="hidden peer">
+          <span class="badge badge-outline peer-checked:badge-neutral select-none">{{this}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+
+    <form method="get" action="/outfits" id="outfit-filter-form" class="hidden"></form>
+
+    <div class="modal-action">
+      <button type="button"
+        class="btn btn-ghost btn-sm"
+        _="on click
+          for el in <input[name='modal-outfit-tag']/>
+            set el.checked to false
+          end
+          call window.__syncOutfitTagFilters(false)
+          call #outfit-filter-modal.close()
+          call #outfit-filter-form.submit()">
+        {{t 'lang.CLEAR_FILTERS'}}
+      </button>
+      <button type="button"
+        class="btn btn-primary btn-sm"
+        _="on click
+          call window.__syncOutfitTagFilters(true)
+          call #outfit-filter-modal.close()
+          call #outfit-filter-form.submit()">
+        {{t 'lang.APPLY_FILTERS'}}
+      </button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button>close</button>
+  </form>
+</dialog>
+
 {{>dock}}
+
+<script>
+  (function () {
+    const activeKeys = new Set({{{json activeTagKeys}}} || []);
+    document.querySelectorAll("input[name='modal-outfit-tag']").forEach((cb) => {
+      if (activeKeys.has(cb.value)) cb.checked = true;
+    });
+
+    window.__syncOutfitTagFilters = function (apply) {
+      const form = document.getElementById('outfit-filter-form');
+      if (!form) return;
+      form.innerHTML = '';
+      if (!apply) return;
+      document.querySelectorAll("input[name='modal-outfit-tag']:checked").forEach((cb) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'tag';
+        input.value = cb.value;
+        form.appendChild(input);
+      });
+    };
+  })();
+</script>

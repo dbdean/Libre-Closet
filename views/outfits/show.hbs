@@ -7,7 +7,19 @@
   </div>
 
   {{#if outfit.notes}}
-  <p class="text-base-content/60 text-sm mb-6 px-1">{{outfit.notes}}</p>
+  {{#if outfit.notes}}
+  <p class="text-base-content/60 text-sm mb-4 px-1">{{outfit.notes}}</p>
+  {{/if}}
+
+  {{#if outfitTags.length}}
+  <div class="flex flex-wrap gap-1.5 mb-6 px-1">
+    {{#each outfitTags}}
+    <a href="{{this.filterUrl}}" class="badge badge-outline badge-sm gap-1 no-underline hover:badge-primary">
+      {{#if this.namespace}}<span class="opacity-60">{{this.namespace}}:</span>{{/if}}
+      <span>{{this.value}}</span>
+    </a>
+    {{/each}}
+  </div>
   {{/if}}
 
   {{!-- Outfit selfie --}}
@@ -129,7 +141,6 @@
       });
     });
   </script>
-
   {{!-- Garments grid --}}
   <h2 class="font-semibold mb-3">{{t 'lang.GARMENTS_IN_OUTFIT'}}</h2>
   {{#if garments.length}}

@@ -3,8 +3,8 @@
     <span class="label-text">{{t 'lang.TAGS'}}</span>
   </label>
 
-  <div id="tag-pills" class="flex flex-wrap gap-1.5 mb-2 {{#unless garmentTags.length}}hidden{{/unless}}">
-    {{#each garmentTags}}
+  <div id="tag-pills" class="flex flex-wrap gap-1.5 mb-2 {{#unless tags.length}}hidden{{/unless}}">
+    {{#each tags}}
     <span class="badge badge-neutral gap-1 py-3 px-2.5 text-xs" data-tag-key="{{this.raw}}">
       {{#if this.namespace}}<span class="opacity-70">{{this.namespace}}:</span>{{/if}}
       <span>{{this.value}}</span>

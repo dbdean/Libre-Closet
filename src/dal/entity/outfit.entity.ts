@@ -11,6 +11,7 @@ import {
 import { File } from './file.entity';
 import { Garment } from './garment.entity';
 import { ShareableId } from './shareableId.entity';
+import { Tag } from './tag.entity';
 import { User } from './user.entity';
 
 export interface OutfitSlot {
@@ -40,6 +41,9 @@ export class Outfit extends ShareableId {
     nullable: true,
   })
   public selfie?: Ref<File>;
+
+  @ManyToMany(() => Tag, (tag) => tag.outfits, { owner: true })
+  public tags = new Collection<Tag>(this);
 
   @ManyToOne({
     entity: () => User,
