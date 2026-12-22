@@ -23,12 +23,17 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Get()
-  @Render('index')
-  index(@I18n() i18n: I18nContext): any {
-    return {
+  index(@I18n() i18n: I18nContext, @Res() reply: FastifyReply): any {
+    const locals = (reply as any).locals ?? {};
+    if (locals.user) {
+      return reply.redirect('/wardrobe', 302);
+    }
+    return reply.view('index', {
+      layout: 'layout',
+      ...locals,
       pageTitle: i18n.t('lang.PAGE_TITLE_HOME'),
       ogTitle: i18n.t('lang.PAGE_TITLE_HOME'),
-    };
+    });
   }
 
   @Get('privacy')
