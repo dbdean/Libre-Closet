@@ -23,6 +23,7 @@ import { GarmentColor } from './garment-color.enum';
 import { ArchiveReason } from './archive-reason.enum';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
+import { formatTagRaw } from './tag.util';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
@@ -155,28 +156,33 @@ export class WardrobeController {
     }
     const activeParsedTags = this.garmentService.parseTagStrings(query.tag);
     const activeTags = activeParsedTags.map((t, idx) => {
-      const raw = t.namespace ? `${t.namespace}:${t.value}` : t.value;
+      const raw = formatTagRaw(t);
       const params = new URLSearchParams();
       if (query.keyword) params.set('keyword', query.keyword);
-      if (query.category) params.set('category', query.category);
-      if (query.color) params.set('color', query.color);
-      if (query.size) params.set('size', query.size);
+      for (const [k, v] of [
+        ['category', query.category],
+        ['color', query.color],
+        ['size', query.size],
+      ] as const) {
+        if (!v) continue;
+        for (const item of Array.isArray(v) ? v : [v]) {
+          if (item) params.append(k, item);
+        }
+      }
       if (query.archived) params.set('archived', query.archived);
       if (query.archiveReason) params.set('archiveReason', query.archiveReason);
       if (query.sort) params.set('sort', query.sort);
       if (viewOwner) params.set('ownerId', String(viewOwner));
       activeParsedTags.forEach((other, otherIdx) => {
         if (otherIdx !== idx) {
-          params.append(
-            'tag',
-            other.namespace ? `${other.namespace}:${other.value}` : other.value,
-          );
+          params.append('tag', formatTagRaw(other));
         }
       });
       return {
         raw,
         namespace: t.namespace ?? null,
         value: t.value,
+        negated: Boolean(t.negated),
         removeUrl: `/wardrobe?${params.toString()}`,
       };
     });
