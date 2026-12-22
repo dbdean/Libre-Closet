@@ -163,28 +163,28 @@
     <h3 class="font-bold text-lg mb-4">{{t 'lang.FILTERS'}}</h3>
 
     {{!-- Garment Type --}}
-    <div class="mb-5">
+    <div class="mb-5" data-tag-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.GARMENT_TYPE'}}</h4>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each availableCategories}}
-        <label class="cursor-pointer">
+        <label class="cursor-pointer" data-tag-filter-item>
           <input type="radio" name="modal-category" value="{{this.value}}" class="hidden peer"
             {{#ifEquals this.value ../search.category}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-primary capitalize select-none">{{this.label}}</span>
+          <span class="badge badge-outline peer-checked:badge-primary peer-checked:bg-primary peer-checked:text-primary-content peer-checked:border-primary capitalize select-none">{{this.label}}</span>
         </label>
         {{/each}}
       </div>
     </div>
 
     {{!-- Color --}}
-    <div class="mb-5">
+    <div class="mb-5" data-tag-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.COLOR'}}</h4>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each colors}}
-        <label class="cursor-pointer">
+        <label class="cursor-pointer" data-tag-filter-item>
           <input type="radio" name="modal-color" value="{{this.value}}" class="hidden peer"
             {{#ifEquals this.value ../search.color}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-secondary capitalize select-none">{{this.label}}</span>
+          <span class="badge badge-outline peer-checked:badge-secondary peer-checked:bg-secondary peer-checked:text-secondary-content peer-checked:border-secondary capitalize select-none">{{this.label}}</span>
         </label>
         {{/each}}
       </div>
@@ -192,14 +192,14 @@
 
     {{!-- Size --}}
     {{#if availableSizes.length}}
-    <div class="mb-5">
+    <div class="mb-5" data-tag-filter-group>
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.SIZE'}}</h4>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-tag-filter-list>
         {{#each availableSizes}}
-        <label class="cursor-pointer">
+        <label class="cursor-pointer" data-tag-filter-item>
           <input type="radio" name="modal-size" value="{{this}}" class="hidden peer"
             {{#ifEquals this ../search.size}}checked{{/ifEquals}}>
-          <span class="badge badge-outline peer-checked:badge-accent select-none">{{this}}</span>
+          <span class="badge badge-outline peer-checked:badge-accent peer-checked:bg-accent peer-checked:text-accent-content peer-checked:border-accent select-none">{{this}}</span>
         </label>
         {{/each}}
       </div>
