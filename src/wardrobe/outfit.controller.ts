@@ -39,9 +39,12 @@ export class OutfitController {
 
   @Get()
   @Render('outfits/index')
-  async index(@Req() req: FastifyRequest) {
-    const outfits = await this.outfitService.findAll(this.userId(req));
-    return { outfits };
+  async index(
+    @Req() req: FastifyRequest,
+    @Query('keyword') keyword?: string,
+  ) {
+    const outfits = await this.outfitService.findAll(this.userId(req), keyword);
+    return { outfits, keyword: keyword?.trim() || '' };
   }
 
   @Get('new')

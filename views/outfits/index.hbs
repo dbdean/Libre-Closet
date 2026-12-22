@@ -1,6 +1,6 @@
 {{>navbar}}
 
-<main class="p-4 pt-20 pb-24">
+<main class="p-4 pt-20 pb-36">
   <div class="flex items-center justify-between mb-6 px-2">
     <h1 class="text-2xl font-bold">{{t 'lang.OUTFITS'}}</h1>
     <a href="/outfits/new" class="btn btn-primary btn-sm"
@@ -123,6 +123,20 @@
     </svg>
     <span>{{t 'lang.CALENDAR_OUTFIT_ADDED'}}</span>
   </div>
+</div>
+
+{{!-- Fixed bottom search bar --}}
+<div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 pt-2 pb-2">
+  <form method="get" action="/outfits" id="outfit-search-form" class="flex gap-2">
+    <input
+      type="text"
+      name="keyword"
+      value="{{keyword}}"
+      placeholder="{{t 'lang.SEARCH_PLACEHOLDER'}}"
+      class="input input-bordered input-sm flex-1"
+    />
+    <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.SEARCH'}}</button>
+  </form>
 </div>
 
 {{>dock}}

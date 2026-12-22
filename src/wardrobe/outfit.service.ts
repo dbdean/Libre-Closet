@@ -1,4 +1,4 @@
-import { EntityRepository, wrap } from '@mikro-orm/core';
+import { EntityRepository, FilterQuery, wrap } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import {
   ForbiddenException,
@@ -28,16 +28,27 @@ export class OutfitService {
     private readonly garmentService: GarmentService,
   ) {}
 
-  async findAll(userId?: number): Promise<Outfit[]> {
+  async findAll(userId?: number, keyword?: string): Promise<Outfit[]> {
+    const trimmed = keyword?.trim();
+    const searchConditions: FilterQuery<Outfit> = trimmed
+      ? {
+          $or: [
+            { name: { $like: `%${trimmed}%` } },
+            { notes: { $like: `%${trimmed}%` } },
+            { garments: { name: { $like: `%${trimmed}%` } } },
+          ],
+        }
+      : {};
+
     if (userId != null) {
       return this.outfitRepository.find(
-        { owner: { id: userId } },
+        { owner: { id: userId }, ...searchConditions },
         { populate: ['garments', 'garments.photo'] },
       );
     }
     // AUTH_ENABLED=false: only return outfits that belong to no user
     return this.outfitRepository.find(
-      { owner: null },
+      { owner: null, ...searchConditions },
       { populate: ['garments', 'garments.photo'] },
     );
   }
