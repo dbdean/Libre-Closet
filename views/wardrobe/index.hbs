@@ -201,7 +201,7 @@
           for el in <input[name='modal-archived']/>
             set el.checked to false
           end
-          call window.__resetTagFilterStates?.('modal-tag')
+          if window.__resetTagFilterStates call window.__resetTagFilterStates('modal-tag') end
           set #active-category.value to ''
           set #active-color.value to ''
           set #active-size.value to ''
