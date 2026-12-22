@@ -317,13 +317,24 @@ export class GarmentService {
       populate: ['tags'],
     });
 
-    const brands = [
-      ...new Set(garments.map((g) => g.brand).filter(Boolean) as string[]),
-    ].sort();
-    const allSizes = [
-      ...new Set(garments.map((g) => g.size).filter(Boolean) as string[]),
-    ];
-    const sizes = allSizes.sort((a, b) => {
+    const countBy = (values: (string | undefined)[]) => {
+      const counts = new Map<string, number>();
+      for (const v of values) {
+        if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      return counts;
+    };
+
+    const brandCounts = countBy(garments.map((g) => g.brand));
+    const brands = [...brandCounts.keys()].sort(
+      (a, b) =>
+        brandCounts.get(b)! - brandCounts.get(a)! || a.localeCompare(b),
+    );
+
+    const sizeCounts = countBy(garments.map((g) => g.size));
+    const sizes = [...sizeCounts.keys()].sort((a, b) => {
+      const countDiff = sizeCounts.get(b)! - sizeCounts.get(a)!;
+      if (countDiff !== 0) return countDiff;
       const ai = CANONICAL_SIZES.indexOf(a);
       const bi = CANONICAL_SIZES.indexOf(b);
       if (ai === -1 && bi === -1) return a.localeCompare(b);
@@ -332,9 +343,11 @@ export class GarmentService {
       return ai - bi;
     });
 
-    const categories = [
-      ...new Set(garments.map((g) => g.category).filter(Boolean)),
-    ].sort();
+    const categoryCounts = countBy(garments.map((g) => g.category));
+    const categories = [...categoryCounts.keys()].sort(
+      (a, b) =>
+        categoryCounts.get(b)! - categoryCounts.get(a)! || a.localeCompare(b),
+    );
 
     const tagGroups = groupTags(garments.flatMap((g) => g.tags.getItems()));
 
