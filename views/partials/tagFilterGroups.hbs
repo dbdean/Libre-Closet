@@ -33,19 +33,40 @@
       const items = Array.from(list.querySelectorAll('[data-tag-filter-item]'));
       if (items.length <= LIMIT) return;
 
-      const extraItems = items.slice(LIMIT);
-      const hasCheckedExtra = extraItems.some((el) => el.querySelector('input')?.checked);
-
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = 'badge badge-ghost cursor-pointer select-none';
-      const moreLabel = `… (+${extraItems.length})`;
-      const lessLabel = 'Show less';
 
-      let expanded = hasCheckedExtra;
+      let expanded = false;
       const sync = () => {
-        extraItems.forEach((el) => el.classList.toggle('hidden', !expanded));
-        toggleBtn.textContent = expanded ? lessLabel : moreLabel;
+        if (expanded) {
+          items.forEach((el) => {
+            el.classList.remove('hidden');
+            list.appendChild(el);
+          });
+          toggleBtn.textContent = 'Show less';
+          list.appendChild(toggleBtn);
+          return;
+        }
+
+        const extraChecked = items
+          .slice(LIMIT)
+          .filter((el) => el.querySelector('input')?.checked);
+        const headCount = Math.max(0, LIMIT - extraChecked.length);
+        const visible = [...items.slice(0, headCount), ...extraChecked];
+        const visibleSet = new Set(visible);
+        const hidden = items.filter((el) => !visibleSet.has(el));
+
+        visible.forEach((el) => {
+          el.classList.remove('hidden');
+          list.appendChild(el);
+        });
+        hidden.forEach((el) => {
+          el.classList.add('hidden');
+          list.appendChild(el);
+        });
+        toggleBtn.textContent = `… (+${hidden.length})`;
+        list.appendChild(toggleBtn);
       };
 
       toggleBtn.addEventListener('click', () => {
@@ -53,7 +74,6 @@
         sync();
       });
 
-      list.appendChild(toggleBtn);
       sync();
     });
   })();
