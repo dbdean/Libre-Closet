@@ -3,6 +3,7 @@ import { FilterQuery } from '@mikro-orm/core';
 export interface ParsedTag {
   namespace?: string;
   value: string;
+  negated?: boolean;
 }
 
 export interface TagGroup {
@@ -21,6 +22,7 @@ export interface ActiveTagChip {
   raw: string;
   namespace?: string;
   value: string;
+  negated?: boolean;
   removeUrl: string;
 }
 
@@ -50,8 +52,14 @@ export function parseTagStrings(raw?: string | string[]): ParsedTag[] {
   const seen = new Set<string>();
   const result: ParsedTag[] = [];
   for (const item of items) {
-    const trimmed = item.trim();
+    let trimmed = item.trim();
     if (!trimmed) continue;
+    let negated = false;
+    if (trimmed.startsWith('!')) {
+      negated = true;
+      trimmed = trimmed.slice(1).trim();
+      if (!trimmed) continue;
+    }
     const colonIdx = trimmed.indexOf(':');
     let namespace: string | undefined;
     let value: string;
@@ -63,10 +71,10 @@ export function parseTagStrings(raw?: string | string[]): ParsedTag[] {
       value = trimmed;
     }
     if (!value) continue;
-    const dedupeKey = `${(namespace ?? '').toLowerCase()}::${value.toLowerCase()}`;
+    const dedupeKey = `${negated ? '!' : ''}${(namespace ?? '').toLowerCase()}::${value.toLowerCase()}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
-    result.push({ namespace, value });
+    result.push(negated ? { namespace, value, negated: true } : { namespace, value });
   }
   return result;
 }
@@ -74,20 +82,25 @@ export function parseTagStrings(raw?: string | string[]): ParsedTag[] {
 export function formatTagRaw(tag: {
   namespace?: string | null;
   value: string;
+  negated?: boolean;
 }): string {
-  return tag.namespace ? `${tag.namespace}:${tag.value}` : tag.value;
+  const base = tag.namespace ? `${tag.namespace}:${tag.value}` : tag.value;
+  return tag.negated ? `!${base}` : base;
 }
 
 /**
  * Build MikroORM filter conditions for tag filtering:
- * OR within the same namespace, AND across different namespaces.
+ * OR within the same namespace for included tags, AND across namespaces;
+ * excluded tags (`negated: true`) require `$none` matching.
  */
 export function buildTagFilterConditions<T>(
   parsedTags: ParsedTag[],
 ): FilterQuery<T>[] {
   if (parsedTags.length === 0) return [];
+  const included = parsedTags.filter((t) => !t.negated);
+  const excluded = parsedTags.filter((t) => t.negated);
   const byNs = new Map<string, ParsedTag[]>();
-  for (const t of parsedTags) {
+  for (const t of included) {
     const key = (t.namespace ?? '').toLowerCase();
     const list = byNs.get(key) ?? [];
     list.push(t);
@@ -107,6 +120,11 @@ export function buildTagFilterConditions<T>(
         })),
       } as FilterQuery<T>);
     }
+  }
+  for (const t of excluded) {
+    conditions.push({
+      tags: { $none: { namespace: t.namespace ?? null, value: t.value } },
+    } as FilterQuery<T>);
   }
   return conditions;
 }
@@ -178,6 +196,7 @@ export function buildActiveTagChips(
       raw,
       namespace: t.namespace,
       value: t.value,
+      negated: Boolean(t.negated),
       removeUrl: qs ? `${basePath}?${qs}` : basePath,
     };
   });

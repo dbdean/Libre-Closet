@@ -96,8 +96,8 @@
     {{/if}}
     {{#each activeTags}}
     <a href="{{this.removeUrl}}"
-      class="badge badge-primary badge-sm gap-1 cursor-pointer no-underline">
-      {{this.value}} &times;
+      class="badge {{#if this.negated}}badge-error{{else}}badge-primary{{/if}} badge-sm gap-1 cursor-pointer no-underline">
+      {{#if this.negated}}<span class="opacity-80 text-[10px] uppercase tracking-tight">not</span> <span class="line-through">{{this.value}}</span>{{else}}{{this.value}}{{/if}} &times;
     </a>
     {{/each}}
   </div>
@@ -201,9 +201,7 @@
           for el in <input[name='modal-archived']/>
             set el.checked to false
           end
-          for el in <input[name='modal-tag']/>
-            set el.checked to false
-          end
+          call window.__resetTagFilterStates?.('modal-tag')
           set #active-category.value to ''
           set #active-color.value to ''
           set #active-size.value to ''
@@ -258,11 +256,14 @@
       if (!form) return;
       form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
       if (!apply) return;
-      document.querySelectorAll("input[name='modal-tag']:checked").forEach((cb) => {
+      document.querySelectorAll("button[data-tag-input-name='modal-tag']").forEach((btn) => {
+        const state = btn.dataset.filterState || 'off';
+        if (state === 'off') return;
+        const val = btn.dataset.tagValue || '';
         const input = document.createElement('input');
         input.type = 'hidden';
         input.name = 'tag';
-        input.value = cb.value;
+        input.value = state === 'exclude' ? `!${val}` : val;
         input.className = 'active-tag-input';
         form.appendChild(input);
       });
