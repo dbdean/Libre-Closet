@@ -37,6 +37,26 @@ export class OutfitController {
     return (req['user'] as Payload | undefined)?.userId;
   }
 
+  private buildPickerColors(
+    garments: { color?: string }[],
+    i18n: I18nContext,
+  ) {
+    const colorSet = new Set<string>();
+    for (const g of garments) {
+      if (!g.color) continue;
+      for (const part of g.color.split(',')) {
+        const trimmed = part.trim();
+        if (trimmed) colorSet.add(trimmed);
+      }
+    }
+    return [...colorSet]
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({
+        value,
+        label: this.garmentService.resolveColorLabel(value, i18n),
+      }));
+  }
+
   @Get()
   @Render('outfits/index')
   async index(@Req() req: FastifyRequest) {
@@ -53,7 +73,7 @@ export class OutfitController {
     @Query('returnTo') returnTo?: string,
   ) {
     const garments = await this.garmentService.findAll(this.userId(req));
-    const categoryRows = this.outfitService.buildCategoryRows(
+    const allCategoryRows = this.outfitService.buildCategoryRows(
       garments,
       [],
       i18n,
@@ -62,8 +82,10 @@ export class OutfitController {
       outfit: null,
       scheduleDate: scheduleDate || null,
       returnTo: returnTo || '/outfits',
-      categoryRows,
-      allCategoryRows: categoryRows,
+      hasGarments: garments.length > 0,
+      categoryRows: [],
+      allCategoryRows,
+      pickerColors: this.buildPickerColors(garments, i18n),
     };
   }
 
@@ -108,6 +130,7 @@ export class OutfitController {
   async rowFragment(
     @Query('category') category: string,
     @Query('index') indexStr: string,
+    @Query('garmentId') garmentIdStr: string | undefined,
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @I18n() i18n: I18nContext,
@@ -116,11 +139,48 @@ export class OutfitController {
     const garments = await this.garmentService.findAll(this.userId(req));
     const items = garments.filter((g) => g.category === category);
     const count = items.length;
-    const rawIdx =
-      indexStr !== undefined && indexStr !== '' ? parseInt(indexStr) : 1;
-    const idx = Math.min(Math.max(isNaN(rawIdx) ? 1 : rawIdx, 0), count);
+    let idx: number;
+    const parsedGarmentId = garmentIdStr ? Number(garmentIdStr) : NaN;
+    if (Number.isInteger(parsedGarmentId)) {
+      const foundIdx = items.findIndex((g) => g.id === parsedGarmentId);
+      idx = foundIdx >= 0 ? foundIdx + 1 : 1;
+    } else {
+      const rawIdx =
+        indexStr !== undefined && indexStr !== '' ? parseInt(indexStr) : 1;
+      idx = Math.min(Math.max(isNaN(rawIdx) ? 1 : rawIdx, 0), count);
+    }
     const row = this.outfitService.buildRow(category, items, idx, i18n);
     return reply.viewPartial('partials/outfit_row', { row });
+  }
+
+  @Get('garment-picker')
+  async garmentPicker(
+    @Query('keyword') keyword: string | undefined,
+    @Query('category') category: string | undefined,
+    @Query('color') color: string | undefined,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @I18n() i18n: I18nContext,
+  ) {
+    const garments = await this.garmentService.findAll(this.userId(req), {
+      keyword: keyword?.trim() || undefined,
+      category: category?.trim() || undefined,
+      color: color?.trim() || undefined,
+    });
+    const items = garments.map((g) => ({
+      id: g.id,
+      name: g.name,
+      category: g.category,
+      categoryLabel: this.garmentService.resolveCategoryLabel(g.category, i18n),
+      brand: g.brand || null,
+      colorLabel: g.color
+        ? this.garmentService.resolveColorLabels(g.color, i18n)
+        : null,
+      photo: g.photo ? `/file/nobg/${g.photo.fileName}` : null,
+    }));
+    return reply.viewPartial('partials/outfit_garment_picker', {
+      garments: items,
+    });
   }
 
   @Get(':id')
@@ -152,6 +212,7 @@ export class OutfitController {
       outfit,
       returnTo: returnTo || `/outfits/${id}`,
       returnToWeek: returnToWeek || null,
+      hasGarments: garments.length > 0,
       categoryRows: this.outfitService.buildCategoryRows(
         garments,
         selectedGarmentIds,
@@ -159,6 +220,7 @@ export class OutfitController {
         outfit.slots,
       ),
       allCategoryRows: this.outfitService.buildCategoryRows(garments, [], i18n),
+      pickerColors: this.buildPickerColors(garments, i18n),
     };
   }
 
