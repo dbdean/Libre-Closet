@@ -27,7 +27,7 @@
     </h1>
   </div>
 
-  {{#if categoryRows.length}}
+  {{#if hasGarments}}
   <form
     method="POST"
     action="{{#if outfit}}/outfits/{{outfit.id}}{{else}}/outfits{{/if}}"
@@ -39,35 +39,34 @@
       <div
         id="outfit-rows-list"
         class="card-body p-3 divide-y divide-base-300"
-        _="init js(me) Sortable.create(me, { handle: '.drag-handle', animation: 150, ghostClass: 'opacity-40' }) end"
+        _="init js(me) Sortable.create(me, { handle: '.drag-handle', draggable: '.outfit-row', animation: 150, ghostClass: 'opacity-40' }) end"
       >
+        <p class="hidden only:block text-center text-sm text-base-content/50 py-6">
+          {{t 'lang.NO_ITEMS_IN_OUTFIT'}}
+        </p>
         {{#each categoryRows}}{{> outfit_row row=this}}{{/each}}
       </div>
-      <div class="flex gap-2 p-3 pt-0">
-        <input
-          type="text"
-          id="add-row-input"
-          list="add-row-suggestions"
-          class="input input-bordered input-sm flex-1"
-          placeholder="{{t 'lang.TYPE_OR_SELECT_CATEGORY'}}"
-          autocomplete="off"
-        />
-        <datalist id="add-row-suggestions">
-          {{#each allCategoryRows}}
-          <option value="{{this.value}}"></option>
-          {{/each}}
-        </datalist>
+      <div class="p-3 pt-0">
         <button
           type="button"
-          class="btn btn-sm btn-outline"
-          _="on click
-             set cat to the value of #add-row-input
-             if cat is not ''
-               js(cat) htmx.ajax('GET', '/outfits/row-fragment?category=' + encodeURIComponent(cat), {target: '#outfit-rows-list', swap: 'beforeend'}) end
-               set the value of #add-row-input to ''
-             end"
+          class="btn btn-outline btn-primary btn-sm w-full gap-1"
+          _="on click call #garment-picker-modal.showModal() then send pickerOpen to #picker-filter-form"
         >
-          {{t 'lang.ADD_ROW'}}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="2"
+            stroke="currentColor"
+            class="size-4"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 4.5v15m7.5-7.5h-15"
+            />
+          </svg>
+          {{t 'lang.ADD_ITEM'}}
         </button>
       </div>
     </div>
@@ -155,5 +154,83 @@
   </div>
   {{/if}}
 </main>
+
+<dialog id="garment-picker-modal" class="modal modal-bottom sm:modal-middle">
+  <div class="modal-box max-w-lg w-full max-h-[85vh] flex flex-col p-4 gap-3">
+    <div class="flex items-center justify-between">
+      <h3 class="font-bold text-lg">{{t 'lang.PICK_GARMENT'}}</h3>
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost">✕</button>
+      </form>
+    </div>
+
+    <form
+      id="picker-filter-form"
+      hx-get="/outfits/garment-picker"
+      hx-target="#picker-results"
+      hx-trigger="pickerOpen, input changed delay:200ms from:#picker-keyword, change from:.picker-filter"
+      class="flex flex-col gap-2"
+    >
+      <input type="hidden" id="picker-category-input" name="category" value="" class="picker-filter" />
+      <div class="flex gap-2">
+        <input
+          type="search"
+          id="picker-keyword"
+          name="keyword"
+          class="input input-bordered input-sm flex-1"
+          placeholder="{{t 'lang.SEARCH_GARMENTS'}}"
+          autocomplete="off"
+        />
+        {{#if pickerColors.length}}
+        <select name="color" id="picker-color-select" class="picker-filter select select-bordered select-sm max-w-[9rem]">
+          <option value="">{{t 'lang.ALL_COLORS'}}</option>
+          {{#each pickerColors}}
+          <option value="{{this.value}}">{{this.label}}</option>
+          {{/each}}
+        </select>
+        {{/if}}
+      </div>
+      <div id="picker-category-pills" class="flex gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          class="btn btn-xs btn-primary shrink-0 picker-cat-btn"
+          data-category=""
+          _="on click js(me)
+               document.getElementById('picker-category-input').value = '';
+               document.querySelectorAll('.picker-cat-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); });
+               me.classList.remove('btn-ghost');
+               me.classList.add('btn-primary');
+               htmx.trigger('#picker-category-input', 'change');
+             end"
+        >
+          {{t 'lang.ALL_CATEGORIES'}}
+        </button>
+        {{#each allCategoryRows}}
+        <button
+          type="button"
+          class="btn btn-xs btn-ghost shrink-0 capitalize picker-cat-btn"
+          data-category="{{this.value}}"
+          _="on click js(me)
+               document.getElementById('picker-category-input').value = me.dataset.category;
+               document.querySelectorAll('.picker-cat-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); });
+               me.classList.remove('btn-ghost');
+               me.classList.add('btn-primary');
+               htmx.trigger('#picker-category-input', 'change');
+             end"
+        >
+          {{this.label}} ({{this.garmentCount}})
+        </button>
+        {{/each}}
+      </div>
+    </form>
+
+    <div id="picker-results" class="flex-1 overflow-y-auto min-h-[12rem] pr-1">
+      <div class="flex justify-center py-10">
+        <span class="loading loading-spinner loading-md text-base-content/40"></span>
+      </div>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
 
 {{>garmentModal}} {{>dock}}
