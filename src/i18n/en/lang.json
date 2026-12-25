@@ -360,5 +360,9 @@
   "SUPPORTER_MESSAGE": "Libre Closet is free, open source, and will never be feature gated for selfhosters! If it's made your life a little easier, we ask that you please consider supporting us. We're a small group of engineers building on donated time and your support helps us to make the time to improve the tools that make your life more convenient.",
   "SUPPORTER_SIGNATURE": "- Gian, Lazztech LLC Founder and Developer",
   "SUPPORTER_CTA": "Support on Ko-fi",
-  "SUPPORTER_DISMISS": "Not now"
+  "SUPPORTER_DISMISS": "Not now",
+  "OUTFIT_NEVER_WORN": "Never worn",
+  "OUTFIT_WORN_ON": "Worn on {date}",
+  "OUTFIT_WORN_ON_AND_ONE_OTHER": "Worn on {date} and 1 other time",
+  "OUTFIT_WORN_ON_AND_OTHERS": "Worn on {date} and {count} other times"
 }

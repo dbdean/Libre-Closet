@@ -353,6 +353,7 @@ export class WardrobeController {
     const garmentOutfits = await this.buildGarmentOutfits(
       garment,
       isOwnGarment,
+      i18n,
       userId,
     );
     const garmentSelfies = garmentOutfits.filter((o) => o.selfie != null);
@@ -430,6 +431,7 @@ export class WardrobeController {
     const garmentOutfits = await this.buildGarmentOutfits(
       garment,
       isOwnGarment,
+      i18n,
       userId,
     );
 
@@ -480,6 +482,7 @@ export class WardrobeController {
     const garmentOutfits = await this.buildGarmentOutfits(
       garment,
       isOwnGarment,
+      i18n,
       userId,
     );
 
@@ -663,6 +666,7 @@ export class WardrobeController {
   private async buildGarmentOutfits(
     garment: { outfits: { getItems: () => any[] } },
     isOwnGarment: boolean,
+    i18n: I18nContext,
     userId?: number,
   ) {
     const outfitItems = isOwnGarment ? [...garment.outfits.getItems()] : [];
@@ -682,18 +686,30 @@ export class WardrobeController {
 
     return outfitItems.map((o) => {
       const worn = wornSummary.get(o.id);
-      let wornText = 'Never worn';
+      let wornText = i18n.t('lang.OUTFIT_NEVER_WORN');
       if (worn) {
-        const formattedDate = worn.latestWornAt.toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
+        const formattedDate = worn.latestWornAt.toLocaleDateString(
+          i18n.lang || 'en-GB',
+          {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          },
+        );
         if (worn.count === 1) {
-          wornText = `Worn on ${formattedDate}`;
+          wornText = i18n.t('lang.OUTFIT_WORN_ON', {
+            args: { date: formattedDate },
+          });
         } else {
           const others = worn.count - 1;
-          wornText = `Worn on ${formattedDate} and ${others} other ${others === 1 ? 'time' : 'times'}`;
+          wornText =
+            others === 1
+              ? i18n.t('lang.OUTFIT_WORN_ON_AND_ONE_OTHER', {
+                  args: { date: formattedDate },
+                })
+              : i18n.t('lang.OUTFIT_WORN_ON_AND_OTHERS', {
+                  args: { date: formattedDate, count: others },
+                });
         }
       }
       return {
