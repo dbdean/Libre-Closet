@@ -323,5 +323,9 @@
   "SUPPORTER_MESSAGE": "Libre Closet es gratuito, de código abierto y nunca limitará funciones para quienes se autohospedan. Si te ha facilitado un poco la vida, te pedimos que consideres apoyarnos. Somos un pequeño grupo de ingenieros que donan su tiempo, y tu apoyo nos ayuda a encontrar tiempo para mejorar las herramientas que te hacen la vida más cómoda.",
   "SUPPORTER_SIGNATURE": "- Gian, fundador y desarrollador de Lazztech LLC",
   "SUPPORTER_CTA": "Apoyar en Ko-fi",
-  "SUPPORTER_DISMISS": "Ahora no"
+  "SUPPORTER_DISMISS": "Ahora no",
+  "OUTFIT_NEVER_WORN": "Nunca usado",
+  "OUTFIT_WORN_ON": "Usado el {date}",
+  "OUTFIT_WORN_ON_AND_ONE_OTHER": "Usado el {date} y 1 vez más",
+  "OUTFIT_WORN_ON_AND_OTHERS": "Usado el {date} y {count} veces más"
 }
