@@ -1,0 +1,121 @@
+{{>navbar}}
+
+<main class="p-4 pt-20 pb-24 sm:max-w-2xl sm:mx-auto">
+  <div class="flex items-center gap-3 mb-6">
+    <a href="/outfits" class="btn btn-ghost btn-sm btn-circle">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="2"
+        stroke="currentColor"
+        class="size-4"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
+        />
+      </svg>
+    </a>
+    <div>
+      <h1 class="text-2xl font-bold">Match Outfit from Selfie</h1>
+      <p class="text-xs text-base-content/60">
+        Runs in-browser with SegFormer + DINOv2 (first run downloads ~120 MB of models, cached locally).
+      </p>
+    </div>
+  </div>
+
+  <!-- Wardrobe Index Card -->
+  <div class="card bg-base-100 shadow-sm mb-4">
+    <div class="card-body p-4 gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-semibold text-sm">1. Wardrobe Visual Index</h2>
+          <p id="index-status" class="text-xs text-base-content/60">
+            Checking local cache ({{totalWithPhotos}} garments with photos)...
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="index-btn" type="button" class="btn btn-sm btn-outline" disabled>
+            Index Wardrobe
+          </button>
+          <button id="clear-index-btn" type="button" class="btn btn-sm btn-ghost text-xs hidden">
+            Reset Cache
+          </button>
+        </div>
+      </div>
+      <progress id="index-progress" class="progress progress-primary w-full hidden" value="0" max="100"></progress>
+    </div>
+  </div>
+
+  <!-- Selfie Upload Card -->
+  <div class="card bg-base-100 shadow-sm mb-4">
+    <div class="card-body p-4 gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold text-sm">2. Upload or Snap a Selfie</h2>
+        <label class="label cursor-pointer gap-2 py-0">
+          <input id="include-archived" type="checkbox" class="checkbox checkbox-xs" checked />
+          <span class="label-text text-xs">Include archived / in-storage</span>
+        </label>
+      </div>
+
+      <input
+        id="selfie-input"
+        type="file"
+        accept="image/*"
+        class="file-input file-input-bordered file-input-sm w-full"
+      />
+
+      <div id="selfie-preview-wrap" class="hidden flex flex-col sm:flex-row gap-4 items-center">
+        <img id="selfie-preview" alt="Selfie preview" class="max-h-64 rounded-lg object-contain border border-base-300" />
+        <div class="flex flex-col gap-2 flex-1 w-full">
+          <button id="analyze-btn" type="button" class="btn btn-primary btn-sm w-full sm:w-auto">
+            Find Garments
+          </button>
+          <p id="match-status" class="text-xs text-base-content/70"></p>
+          <progress id="match-progress" class="progress progress-secondary w-full hidden"></progress>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results & Outfit Form -->
+  <form id="outfit-form" method="POST" action="/outfits" class="hidden flex flex-col gap-4">
+    <input type="hidden" name="returnTo" value="/outfits" />
+
+    <div class="card bg-base-100 shadow-sm">
+      <div class="card-body p-4 gap-4">
+        <h2 class="font-semibold text-sm">3. Matched Garments</h2>
+        <div id="matches-list" class="flex flex-col divide-y divide-base-300"></div>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-sm">
+      <div class="card-body p-4 gap-3">
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text text-sm">Outfit Name</span></label>
+          <input
+            type="text"
+            name="name"
+            class="input input-bordered input-sm w-full"
+            placeholder="e.g. Porch Selfie Look"
+          />
+        </div>
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text text-sm">Notes</span></label>
+          <textarea
+            name="notes"
+            class="textarea textarea-bordered textarea-sm w-full"
+            rows="2"
+            placeholder="Occasion, weather, etc."
+          ></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Create Outfit</button>
+      </div>
+    </div>
+  </form>
+</main>
+
+<script id="wardrobe-data" type="application/json">{{{wardrobeJson}}}</script>
+<script type="module" src="/js/selfie-match.js"></script>

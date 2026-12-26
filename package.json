@@ -45,6 +45,7 @@
     "@fastify/multipart": "^9.0.0",
     "@fastify/static": "^8.0.0",
     "@fastify/view": "^11.0.0",
+    "@huggingface/transformers": "^4.3.2",
     "@imgly/background-removal": "^1.7.0",
     "@imgly/background-removal-data": "https://staticimgly.com/@imgly/background-removal-data/1.7.0/package.tgz",
     "@khmyznikov/pwa-install": "^0.5.8",
