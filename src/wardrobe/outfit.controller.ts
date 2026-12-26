@@ -260,6 +260,30 @@ export class OutfitController {
     });
   }
 
+  @Get('selfie-match')
+  @Render('outfits/selfie-match')
+  async selfieMatch(@Req() req: FastifyRequest) {
+    const garments = await this.garmentService.findAll(this.userId(req), {
+      archived: 'true',
+    });
+    const wardrobeItems = garments
+      .filter((g) => g.photo?.fileName)
+      .map((g) => ({
+        id: g.id,
+        name: g.name || g.brand || `Garment #${g.id}`,
+        brand: g.brand || null,
+        category: g.category || 'other',
+        color: g.color || null,
+        archived: Boolean(g.archived),
+        archiveReason: g.archiveReason || null,
+        fileName: g.photo!.fileName,
+      }));
+    return {
+      wardrobeJson: JSON.stringify(wardrobeItems),
+      totalWithPhotos: wardrobeItems.length,
+    };
+  }
+
   @Get(':id')
   @Render('outfits/show')
   async show(

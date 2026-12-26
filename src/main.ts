@@ -50,7 +50,7 @@ async function bootstrap() {
     );
     reply.header(
       'Content-Security-Policy',
-      `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://static.cloudflareinsights.com; worker-src 'self' blob:; frame-ancestors ${frameAncestors ? `'self' ${frameAncestors}` : "'none'"};`,
+      `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://static.cloudflareinsights.com https://huggingface.co https://*.hf.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co; worker-src 'self' blob:; frame-ancestors ${frameAncestors ? `'self' ${frameAncestors}` : "'none'"};`,
     );
     return payload;
   });
@@ -99,6 +99,11 @@ async function bootstrap() {
   app.useStaticAssets({
     root: join(__dirname, '..', 'node_modules/onnxruntime-web'),
     prefix: '/modules/onnxruntime-web',
+    decorateReply: false,
+  });
+  app.useStaticAssets({
+    root: join(__dirname, '..', 'node_modules/@huggingface/transformers/dist'),
+    prefix: '/modules/transformers',
     decorateReply: false,
   });
   app.useStaticAssets({
