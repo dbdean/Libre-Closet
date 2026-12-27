@@ -5,7 +5,10 @@ import {
 } from '/js/transformers.bundle.js';
 
 env.allowLocalModels = false;
-env.backends.onnx.wasm.wasmPaths = '/modules/onnxruntime-web/dist/';
+env.backends.onnx.wasm.wasmPaths = {
+  mjs: '/modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs',
+  wasm: '/modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
+};
 env.backends.onnx.wasm.proxy = false;
 
 const SEG_MODEL = 'Xenova/segformer_b2_clothes';
