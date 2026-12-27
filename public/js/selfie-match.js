@@ -5,7 +5,7 @@ import {
 } from '/modules/transformers/transformers.web.min.js';
 
 env.allowLocalModels = false;
-env.backends.onnx.wasm.wasmPaths = '/modules/transformers/';
+env.backends.onnx.wasm.wasmPaths = '/modules/onnxruntime-web/dist/';
 env.backends.onnx.wasm.proxy = false;
 
 const SEG_MODEL = 'Xenova/segformer_b2_clothes';
@@ -109,31 +109,71 @@ async function clearAllEmbeddings() {
 }
 
 // --- Model Loaders ---
-async function createPipelineWithFallback(task, model) {
+function makeProgressCallback(statusEl, progressEl, label) {
+  return (info) => {
+    if (!info) return;
+    if (info.status === 'progress' && typeof info.progress === 'number') {
+      progressEl.classList.remove('hidden');
+      progressEl.max = 100;
+      progressEl.value = Math.round(info.progress);
+      const mb = info.total
+        ? ` (${(info.loaded / 1048576).toFixed(1)} / ${(info.total / 1048576).toFixed(1)} MB)`
+        : '';
+      statusEl.textContent = `Downloading ${label}: ${Math.round(info.progress)}%${mb}`;
+    } else if (info.status === 'initiate') {
+      progressEl.classList.remove('hidden');
+      progressEl.removeAttribute('value'); // indeterminate while starting
+      statusEl.textContent = `Preparing ${label} (${info.file || 'model'})...`;
+    } else if (info.status === 'ready') {
+      statusEl.textContent = `${label} ready.`;
+    }
+  };
+}
+
+async function createPipelineWithFallback(task, model, progressCallback) {
   const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
   if (hasWebGpu) {
     try {
-      return await pipeline(task, model, { device: 'webgpu', dtype: 'q8' });
+      return await pipeline(task, model, {
+        device: 'webgpu',
+        dtype: 'q8',
+        progress_callback: progressCallback,
+      });
     } catch (err) {
       console.warn(`WebGPU init failed for ${model}, falling back to WASM:`, err);
     }
   }
-  return pipeline(task, model, { device: 'wasm', dtype: 'q8' });
+  return pipeline(task, model, {
+    device: 'wasm',
+    dtype: 'q8',
+    progress_callback: progressCallback,
+  });
 }
 
-function getSegPipeline() {
+function getSegPipeline(statusEl = matchStatusEl, progressEl = matchProgress) {
   if (!segPipelinePromise) {
-    segPipelinePromise = createPipelineWithFallback('image-segmentation', SEG_MODEL);
+    segPipelinePromise = createPipelineWithFallback(
+      'image-segmentation',
+      SEG_MODEL,
+      makeProgressCallback(statusEl, progressEl, 'SegFormer clothing model'),
+    ).catch((err) => {
+      segPipelinePromise = null;
+      throw err;
+    });
   }
   return segPipelinePromise;
 }
 
-function getEmbPipeline() {
+function getEmbPipeline(statusEl = indexStatusEl, progressEl = indexProgress) {
   if (!embPipelinePromise) {
     embPipelinePromise = createPipelineWithFallback(
       'image-feature-extraction',
       EMB_MODEL,
-    );
+      makeProgressCallback(statusEl, progressEl, 'DINOv2 vision model'),
+    ).catch((err) => {
+      embPipelinePromise = null;
+      throw err;
+    });
   }
   return embPipelinePromise;
 }
@@ -279,38 +319,46 @@ async function runIndexing() {
 
   indexBtn.disabled = true;
   indexProgress.classList.remove('hidden');
-  indexProgress.max = missing.length;
-  indexProgress.value = 0;
+  indexProgress.removeAttribute('value');
   indexStatusEl.textContent = 'Loading DINOv2 embedding model...';
 
-  const extractor = await getEmbPipeline();
+  try {
+    const extractor = await getEmbPipeline(indexStatusEl, indexProgress);
+    indexProgress.max = missing.length;
+    indexProgress.value = 0;
 
-  for (let i = 0; i < missing.length; i++) {
-    const item = missing[i];
-    indexStatusEl.textContent = `Indexing ${i + 1} / ${missing.length}: ${item.name}`;
-    try {
-      let dataUrl;
+    for (let i = 0; i < missing.length; i++) {
+      const item = missing[i];
+      indexStatusEl.textContent = `Indexing ${i + 1} / ${missing.length}: ${item.name}`;
       try {
-        dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
-      } catch {
-        dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+        let dataUrl;
+        try {
+          dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
+        } catch {
+          dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+        }
+        const rawImg = await RawImage.fromURL(dataUrl);
+        const vec = await embedRawImage(extractor, rawImg);
+        cachedEmbeddings.set(item.id, {
+          id: item.id,
+          fileName: item.fileName,
+          vector: vec,
+        });
+        await saveEmbedding(item.id, item.fileName, vec);
+      } catch (err) {
+        console.warn(`Failed to index garment ${item.id}:`, err);
       }
-      const rawImg = await RawImage.fromURL(dataUrl);
-      const vec = await embedRawImage(extractor, rawImg);
-      cachedEmbeddings.set(item.id, {
-        id: item.id,
-        fileName: item.fileName,
-        vector: vec,
-      });
-      await saveEmbedding(item.id, item.fileName, vec);
-    } catch (err) {
-      console.warn(`Failed to index garment ${item.id}:`, err);
+      indexProgress.value = i + 1;
     }
-    indexProgress.value = i + 1;
-  }
 
-  indexProgress.classList.add('hidden');
-  updateIndexUI();
+    indexProgress.classList.add('hidden');
+    updateIndexUI();
+  } catch (err) {
+    console.error('Indexing failed:', err);
+    indexProgress.classList.add('hidden');
+    indexStatusEl.textContent = `Error loading model: ${err.message || err}`;
+    indexBtn.disabled = false;
+  }
 }
 
 // --- Selfie Matching ---
@@ -441,6 +489,7 @@ async function analyzeSelfie() {
 
   analyzeBtn.disabled = true;
   matchProgress.classList.remove('hidden');
+  matchProgress.removeAttribute('value');
 
   try {
     if (getMissingItems().length > 0) {
@@ -449,9 +498,10 @@ async function analyzeSelfie() {
     }
 
     matchStatusEl.textContent = 'Loading clothing segmentation model...';
-    const segmenter = await getSegPipeline();
-    const extractor = await getEmbPipeline();
+    const segmenter = await getSegPipeline(matchStatusEl, matchProgress);
+    const extractor = await getEmbPipeline(matchStatusEl, matchProgress);
 
+    matchProgress.removeAttribute('value');
     matchStatusEl.textContent = 'Detecting garments in selfie...';
     const selfieCanvas = await resizeSelfieToCanvas(currentSelfieFile, 768);
     const selfieRaw = await RawImage.fromCanvas(selfieCanvas);
