@@ -104,7 +104,15 @@ function makeProgressCallback(statusEl, progressEl, label) {
 }
 
 async function createPipelineWithFallback(task, model, progressCallback) {
-  const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+  let hasWebGpu = false;
+  if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      hasWebGpu = Boolean(adapter);
+    } catch {
+      hasWebGpu = false;
+    }
+  }
   if (hasWebGpu) {
     try {
       return await pipeline(task, model, {
