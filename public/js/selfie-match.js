@@ -2,7 +2,7 @@ import {
   pipeline,
   env,
   RawImage,
-} from '/modules/transformers/transformers.web.min.js';
+} from '/js/transformers.bundle.js';
 
 env.allowLocalModels = false;
 env.backends.onnx.wasm.wasmPaths = '/modules/onnxruntime-web/dist/';
