@@ -137,7 +137,8 @@ const squarePadBlob = async (blob) => {
   }
 };
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 let mainThreadModPromise = null;
 const getMainThreadMod = () => {

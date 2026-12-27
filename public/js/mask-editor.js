@@ -320,63 +320,69 @@ export function openMaskEditor(
       }
     };
 
-    // --- Load both images ---
-    const nobgUrl = URL.createObjectURL(nobgBlob);
-    const origUrl = URL.createObjectURL(originalFile);
-    const nobgImg = new Image();
-    const origImg = new Image();
-    let nobgReady = false;
-    let origReady = false;
+    // --- Load both images asynchronously off the main thread ---
     let resolveBothReady;
     const bothReadyPromise = new Promise((r) => {
       resolveBothReady = r;
     });
 
-    const onBothReady = () => {
-      if (!nobgReady || !origReady) return;
-      imgWidth = nobgImg.naturalWidth;
-      imgHeight = nobgImg.naturalHeight;
-
-      fullNobgCanvas.width = imgWidth;
-      fullNobgCanvas.height = imgHeight;
-      fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
-      fullNobgCtx.drawImage(nobgImg, 0, 0);
-
-      fullOrigCanvas.width = imgWidth;
-      fullOrigCanvas.height = imgHeight;
-      fullOrigCtx.clearRect(0, 0, imgWidth, imgHeight);
-      fullOrigCtx.drawImage(origImg, 0, 0, imgWidth, imgHeight);
-
-      if (
-        initialCrop &&
-        Number.isFinite(initialCrop.x) &&
-        Number.isFinite(initialCrop.y) &&
-        Number.isFinite(initialCrop.size) &&
-        initialCrop.size > 0
-      ) {
-        const size = Math.max(16, Math.round(initialCrop.size * Math.min(imgWidth, imgHeight)));
-        const x = Math.max(0, Math.min(imgWidth - size, Math.round(initialCrop.x * imgWidth)));
-        const y = Math.max(0, Math.min(imgHeight - size, Math.round(initialCrop.y * imgHeight)));
-        appliedCrop = { x, y, size };
-        cropRect = { x, y, size };
-      } else if (nobgBlob !== originalFile) {
-        const autoCrop = computeAutoCropRect();
-        if (autoCrop && autoCrop.size >= 16) {
-          appliedCrop = autoCrop;
-          cropRect = { ...autoCrop };
+    (async () => {
+      try {
+        const sameBlob = nobgBlob === originalFile;
+        const [origBitmap, nobgBitmap] = await Promise.all([
+          createImageBitmap(originalFile),
+          sameBlob ? Promise.resolve(null) : createImageBitmap(nobgBlob),
+        ]);
+        if (cancelled) {
+          origBitmap.close();
+          nobgBitmap?.close();
+          resolveBothReady();
+          return;
         }
+        const activeNobg = nobgBitmap || origBitmap;
+        imgWidth = activeNobg.width;
+        imgHeight = activeNobg.height;
+
+        fullNobgCanvas.width = imgWidth;
+        fullNobgCanvas.height = imgHeight;
+        fullNobgCtx.clearRect(0, 0, imgWidth, imgHeight);
+        fullNobgCtx.drawImage(activeNobg, 0, 0);
+
+        fullOrigCanvas.width = imgWidth;
+        fullOrigCanvas.height = imgHeight;
+        fullOrigCtx.clearRect(0, 0, imgWidth, imgHeight);
+        fullOrigCtx.drawImage(origBitmap, 0, 0, imgWidth, imgHeight);
+
+        origBitmap.close();
+        nobgBitmap?.close();
+
+        if (
+          initialCrop &&
+          Number.isFinite(initialCrop.x) &&
+          Number.isFinite(initialCrop.y) &&
+          Number.isFinite(initialCrop.size) &&
+          initialCrop.size > 0
+        ) {
+          const size = Math.max(16, Math.round(initialCrop.size * Math.min(imgWidth, imgHeight)));
+          const x = Math.max(0, Math.min(imgWidth - size, Math.round(initialCrop.x * imgWidth)));
+          const y = Math.max(0, Math.min(imgHeight - size, Math.round(initialCrop.y * imgHeight)));
+          appliedCrop = { x, y, size };
+          cropRect = { x, y, size };
+        } else if (!sameBlob) {
+          const autoCrop = computeAutoCropRect();
+          if (autoCrop && autoCrop.size >= 16) {
+            appliedCrop = autoCrop;
+            cropRect = { ...autoCrop };
+          }
+        }
+
+        syncCanvasView();
+        resolveBothReady();
+      } catch (err) {
+        console.warn('[mask-editor] Failed to decode images:', err);
+        resolveBothReady();
       }
-
-      syncCanvasView();
-      URL.revokeObjectURL(nobgUrl);
-      URL.revokeObjectURL(origUrl);
-      resolveBothReady();
-    };
-
-    nobgImg.onload = () => { nobgReady = true; onBothReady(); };
-    origImg.onload = () => { origReady = true; onBothReady(); };
-    nobgImg.src = nobgUrl;
-    origImg.src = origUrl;
+    })();
 
     // --- Coordinate & interaction helpers ---
     const toCanvasPos = (clientX, clientY) => {
