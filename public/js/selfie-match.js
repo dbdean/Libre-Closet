@@ -305,6 +305,25 @@ async function fileToResizedCanvas(file, maxDim = 768) {
   return canvas;
 }
 
+function erodeMask(maskData, width, height) {
+  const out = new Uint8Array(maskData.length);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const idx = y * width + x;
+      if (
+        maskData[idx] > 0 &&
+        maskData[idx - 1] > 0 &&
+        maskData[idx + 1] > 0 &&
+        maskData[idx - width] > 0 &&
+        maskData[idx + width] > 0
+      ) {
+        out[idx] = 255;
+      }
+    }
+  }
+  return out;
+}
+
 function extractMaskedCrop(selfieCanvas, maskData, width, height, useMask = true) {
   let minX = width;
   let minY = height;
@@ -603,13 +622,16 @@ export function initOutfitSelfieScan({
 
       const newSlots = [];
       for (const seg of mergedSegments) {
-        const cropCanvas = extractMaskedCrop(
-          selfieCanvas,
-          seg.maskData,
-          seg.width,
-          seg.height,
-          true,
-        );
+        const eroded = erodeMask(seg.maskData, seg.width, seg.height);
+        const cropCanvas =
+          extractMaskedCrop(selfieCanvas, eroded, seg.width, seg.height, true) ||
+          extractMaskedCrop(
+            selfieCanvas,
+            seg.maskData,
+            seg.width,
+            seg.height,
+            true,
+          );
         const bboxCanvas = extractMaskedCrop(
           selfieCanvas,
           seg.maskData,
@@ -645,7 +667,11 @@ export function initOutfitSelfieScan({
           const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
           scored.push({
             item,
-            score: 0.5 * visMasked + 0.35 * visBbox + 0.15 * colSim,
+            score:
+              0.55 * visMasked +
+              0.35 * visBbox +
+              0.1 * colSim -
+              (item.archived ? 0.03 : 0),
           });
         }
 
@@ -928,7 +954,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       const newSlots = [];
 
       for (const seg of mergedSegments) {
-        const cropCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height, true);
+        const eroded = erodeMask(seg.maskData, seg.width, seg.height);
+        const cropCanvas =
+          extractMaskedCrop(selfieCanvas, eroded, seg.width, seg.height, true) ||
+          extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height, true);
         const bboxCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height, false);
         if (!cropCanvas || !bboxCanvas) continue;
 
@@ -949,7 +978,11 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
           const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
           scored.push({
             item,
-            score: 0.5 * visMasked + 0.35 * visBbox + 0.15 * colSim,
+            score:
+              0.55 * visMasked +
+              0.35 * visBbox +
+              0.1 * colSim -
+              (item.archived ? 0.03 : 0),
           });
         }
 
