@@ -15,6 +15,7 @@ const SEG_MODEL = 'Xenova/segformer_b2_clothes';
 const EMB_MODEL = 'Marqo/marqo-fashionSigLIP';
 const DB_NAME = 'libre-closet-selfie-match-v2';
 const STORE_NAME = 'embeddings';
+const MODEL_CACHE_STORE = 'models';
 
 // Map SegFormer ATR clothing labels to Libre-Closet garment categories
 const SLOT_CATEGORY_MAP = {
@@ -36,16 +37,67 @@ let embPipelinePromise = null;
 // --- IndexedDB Helpers ---
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE_NAME)) {
         req.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!req.result.objectStoreNames.contains(MODEL_CACHE_STORE)) {
+        req.result.createObjectStore(MODEL_CACHE_STORE, { keyPath: 'key' });
       }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
+
+// IndexedDB-backed model cache so ONNX models persist even on non-HTTPS origins
+// where window.caches (Cache API) is unavailable.
+env.useCustomCache = true;
+env.customCache = {
+  async match(request) {
+    const key = typeof request === 'string' ? request : request.url;
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(MODEL_CACHE_STORE, 'readonly');
+        const req = tx.objectStore(MODEL_CACHE_STORE).get(key);
+        req.onsuccess = () => {
+          const row = req.result;
+          if (!row) return resolve(undefined);
+          resolve(
+            new Response(row.data, {
+              status: 200,
+              headers: {
+                'content-type': row.contentType || 'application/octet-stream',
+              },
+            }),
+          );
+        };
+        req.onerror = () => resolve(undefined);
+      });
+    } catch {
+      return undefined;
+    }
+  },
+  async put(request, response) {
+    const key = typeof request === 'string' ? request : request.url;
+    try {
+      const data = await response.clone().arrayBuffer();
+      const contentType =
+        response.headers.get('content-type') || 'application/octet-stream';
+      const db = await openDb();
+      await new Promise((resolve) => {
+        const tx = db.transaction(MODEL_CACHE_STORE, 'readwrite');
+        tx.objectStore(MODEL_CACHE_STORE).put({ key, data, contentType });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch (err) {
+      console.warn('Failed to cache model file in IndexedDB:', err);
+    }
+  },
+};
 
 async function loadAllEmbeddings() {
   const db = await openDb();
