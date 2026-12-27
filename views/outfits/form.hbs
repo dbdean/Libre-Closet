@@ -160,7 +160,6 @@
   {{>maskEditorModal showPhotoForm=true hasPhoto=false captureMode="user" localSelfieMode=true}}
   <script type="module">
     import { wireUpPhotoInput } from '/js/background-removal.js';
-    import { initBuildOutfitSelfieScan } from '/js/selfie-match.js';
 
     const toggle = document.getElementById('bgRemovalToggle');
     if (toggle) {
@@ -192,7 +191,9 @@
     });
 
     wireUpPhotoInput();
-    initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
+    import('/js/selfie-match.js').then(({ initBuildOutfitSelfieScan }) => {
+      initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
+    });
   </script>
   {{else}}
   <div
