@@ -824,21 +824,31 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     }
   }
 
+  function handleLocalSelfie(photoFile, nobgFile) {
+    if (!photoFile) return;
+    pendingPhotoFile = photoFile;
+    pendingNobgFile = nobgFile || null;
+    form.setAttribute('hx-boost', 'false');
+    const scanFile = pendingNobgFile || pendingPhotoFile;
+    previewImg.src = URL.createObjectURL(scanFile);
+    previewWrap.classList.remove('hidden');
+    if (maskDialog?.open) maskDialog.close();
+    scanSelectedFile(scanFile);
+  }
+
+  photoForm.addEventListener('local-selfie-submit', (e) => {
+    handleLocalSelfie(
+      e.detail?.photoFile || photoInput.files?.[0],
+      e.detail?.nobgFile || nobgInput?.files?.[0],
+    );
+  });
+
   photoForm.addEventListener(
     'submit',
     (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const photoFile = photoInput.files?.[0];
-      if (!photoFile) return;
-      pendingPhotoFile = photoFile;
-      pendingNobgFile = nobgInput?.files?.[0] || null;
-      form.setAttribute('hx-boost', 'false');
-      const scanFile = pendingNobgFile || pendingPhotoFile;
-      previewImg.src = URL.createObjectURL(scanFile);
-      previewWrap.classList.remove('hidden');
-      if (maskDialog?.open) maskDialog.close();
-      scanSelectedFile(scanFile);
+      handleLocalSelfie(photoInput.files?.[0], nobgInput?.files?.[0]);
     },
     true,
   );

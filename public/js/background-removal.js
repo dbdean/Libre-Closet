@@ -379,7 +379,16 @@ export const wireUpPhotoInput = async () => {
         pendingCropParam = `${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
       }
 
-      if (submitBtn) {
+      if (photoForm?.dataset.localSelfie === 'true') {
+        photoForm.dispatchEvent(
+          new CustomEvent('local-selfie-submit', {
+            detail: {
+              photoFile: photoInput.files?.[0] || null,
+              nobgFile: nobgInput.files?.[0] || null,
+            },
+          }),
+        );
+      } else if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.click();
       }
