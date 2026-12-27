@@ -578,7 +578,10 @@ export function initOutfitSelfieScan({
  * Initialize optional selfie upload + garment suggestions on /outfits/new and /outfits/:id/edit.
  */
 export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
-  const fileInput = document.getElementById('build-selfie-input');
+  const photoForm = document.getElementById('photoUploadForm');
+  const photoInput = document.getElementById('photoInput');
+  const nobgInput = document.getElementById('nobgPhotoInput');
+  const maskDialog = document.getElementById('maskEditorDialog');
   const previewWrap = document.getElementById('build-selfie-preview-wrap');
   const previewImg = document.getElementById('build-selfie-preview');
   const statusEl = document.getElementById('build-selfie-status');
@@ -587,9 +590,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   const suggestionsList = document.getElementById('build-selfie-list');
   const addAllBtn = document.getElementById('build-selfie-add-all');
   const form = document.querySelector('form[action="/outfits"], form[action^="/outfits/"]');
-  if (!fileInput || !form) return;
+  if (!photoForm || !photoInput || !form) return;
 
-  let pendingFile = null;
+  let pendingPhotoFile = null;
+  let pendingNobgFile = null;
 
   function getExistingGarmentIds() {
     const ids = new Set();
@@ -820,18 +824,22 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     }
   }
 
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    pendingFile = file;
-    previewImg.src = URL.createObjectURL(file);
+  photoForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const photoFile = photoInput.files?.[0];
+    if (!photoFile) return;
+    pendingPhotoFile = photoFile;
+    pendingNobgFile = nobgInput?.files?.[0] || null;
+    const scanFile = pendingNobgFile || pendingPhotoFile;
+    previewImg.src = URL.createObjectURL(scanFile);
     previewWrap.classList.remove('hidden');
-    scanSelectedFile(file);
+    if (maskDialog?.open) maskDialog.close();
+    scanSelectedFile(scanFile);
   });
 
-  // Also upload the selected selfie when saving the outfit
+  // Also upload the selected selfie (and nobg mask) when saving the outfit
   form.addEventListener('submit', async (e) => {
-    if (!pendingFile) return;
+    if (!pendingPhotoFile) return;
     e.preventDefault();
 
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -854,7 +862,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
 
       if (targetOutfitId) {
         const selfieFd = new FormData();
-        selfieFd.append('photo', pendingFile, pendingFile.name || 'selfie.jpg');
+        selfieFd.append('photo', pendingPhotoFile, pendingPhotoFile.name || 'selfie.jpg');
+        if (pendingNobgFile) {
+          selfieFd.append('nobgPhoto', pendingNobgFile, pendingNobgFile.name || 'selfie.webp');
+        }
         await fetch(`/outfits/${targetOutfitId}/selfie`, {
           method: 'POST',
           body: selfieFd,

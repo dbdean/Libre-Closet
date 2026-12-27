@@ -39,14 +39,11 @@
       <div class="card-body p-3 gap-2">
         <div class="flex items-center justify-between gap-2">
           <span class="font-semibold text-sm">Selfie (optional)</span>
-          <span id="build-selfie-status" class="text-xs text-base-content/60 text-right"></span>
+          <button id="addSelfieBtn" type="button" class="btn btn-outline btn-xs">
+            {{t 'lang.ADD_SELFIE'}}
+          </button>
         </div>
-        <input
-          id="build-selfie-input"
-          type="file"
-          accept="image/*"
-          class="file-input file-input-bordered file-input-sm w-full"
-        />
+        <span id="build-selfie-status" class="text-xs text-base-content/60"></span>
         <progress id="build-selfie-progress" class="progress progress-primary w-full hidden" value="0" max="100"></progress>
         <div id="build-selfie-preview-wrap" class="hidden flex items-start gap-3 pt-1">
           <img id="build-selfie-preview" alt="Selfie preview" class="size-20 rounded object-cover border border-base-300 shrink-0" />
@@ -262,9 +259,45 @@
 {{>garmentModal}} {{>dock}}
 
 {{#if categoryRows.length}}
+{{>maskEditorModal showPhotoForm=true hasPhoto=false captureMode="user" localSelfieMode=true}}
 <script type="module">
-  import('/js/selfie-match.js').then(({ initBuildOutfitSelfieScan }) => {
-    initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
+  import { wireUpPhotoInput } from '/js/background-removal.js';
+  import { initBuildOutfitSelfieScan } from '/js/selfie-match.js';
+
+  const toggle = document.getElementById('bgRemovalToggle');
+  if (toggle) {
+    const stored = localStorage.getItem('bgRemovalEnabled');
+    toggle.checked = stored === null ? true : stored !== 'false';
+    localStorage.setItem('bgRemovalEnabled', toggle.checked);
+    toggle.addEventListener('change', () => {
+      localStorage.setItem('bgRemovalEnabled', toggle.checked);
+      if (toggle.checked) {
+        const photoInput = document.getElementById('photoInput');
+        if (photoInput?.files?.length) {
+          photoInput.dispatchEvent(new Event('change'));
+        }
+      }
+    });
+  }
+
+  const photoCaptureBtn = document.getElementById('photoCaptureBtn');
+  const photoCaptureInput = document.getElementById('photoCaptureInput');
+  const photoInputEl = document.getElementById('photoInput');
+  photoCaptureBtn?.addEventListener('click', () => photoCaptureInput?.click());
+  photoCaptureInput?.addEventListener('change', () => {
+    const file = photoCaptureInput.files?.[0];
+    if (!file || !photoInputEl) return;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    photoInputEl.files = dt.files;
+    photoInputEl.dispatchEvent(new Event('change'));
   });
+
+  wireUpPhotoInput();
+  document.getElementById('addSelfieBtn')?.addEventListener('click', () => {
+    document.getElementById('maskEditorDialog')?.showModal();
+  });
+
+  initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
 </script>
 {{/if}}

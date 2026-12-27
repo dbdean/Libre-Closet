@@ -5,9 +5,9 @@
       <h3 class="font-bold text-lg">
         {{#if showPhotoForm}}
           {{#if hasPhoto}}
-            {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}
+            {{#if outfit}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{#if localSelfieMode}}{{t 'lang.UPDATE_SELFIE'}}{{else}}{{t 'lang.UPDATE_PHOTO'}}{{/if}}{{/if}}
           {{else}}
-            {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}
+            {{#if outfit}}{{t 'lang.ADD_SELFIE'}}{{else}}{{#if localSelfieMode}}{{t 'lang.ADD_SELFIE'}}{{else}}{{t 'lang.ADD_PHOTO'}}{{/if}}{{/if}}
           {{/if}}
         {{else}}
           {{t 'lang.MASK_EDITOR_TITLE'}}
@@ -27,6 +27,9 @@
     {{#if showPhotoForm}}
     <form
       id="photoUploadForm"
+      {{#if localSelfieMode}}
+      data-local-selfie="true"
+      {{else}}
       {{#if outfit}}
       hx-post="/outfits/{{outfit.id}}/selfie"
       {{else}}
@@ -37,6 +40,7 @@
       hx-target="main"
       hx-select="main"
       hx-swap="outerHTML"
+      {{/if}}
       class="flex flex-col gap-2"
     >
       <input
