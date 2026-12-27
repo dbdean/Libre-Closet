@@ -437,41 +437,6 @@ export function initOutfitSelfieScan({
       }
       const { items: wardrobeItems } = await wardrobeRes.json();
 
-      const missing = wardrobeItems.filter((item) => {
-        const cached = cachedEmbeddings.get(item.id);
-        return !cached || cached.fileName !== item.fileName;
-      });
-
-      const extractor = await getEmbPipeline(statusEl, progressEl);
-
-      if (missing.length > 0) {
-        progressEl.max = missing.length;
-        progressEl.value = 0;
-        for (let i = 0; i < missing.length; i++) {
-          const item = missing[i];
-          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
-          try {
-            let canvas;
-            try {
-              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
-            } catch {
-              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
-            }
-            const rawImg = await RawImage.fromCanvas(canvas);
-            const vec = await embedRawImage(extractor, rawImg);
-            cachedEmbeddings.set(item.id, {
-              id: item.id,
-              fileName: item.fileName,
-              vector: vec,
-            });
-            await saveEmbedding(item.id, item.fileName, vec);
-          } catch (err) {
-            console.warn(`Failed to index garment ${item.id}:`, err);
-          }
-          progressEl.value = i + 1;
-        }
-      }
-
       progressEl.removeAttribute('value');
       statusEl.textContent = 'Loading clothing segmentation model...';
       const segmenter = await getSegPipeline(statusEl, progressEl);
@@ -515,6 +480,49 @@ export function initOutfitSelfieScan({
           width: shoeW,
           height: shoeH,
         });
+      }
+
+      const neededCats = new Set();
+      for (const seg of mergedSegments) {
+        for (const cat of SLOT_CATEGORY_MAP[seg.label] || []) {
+          neededCats.add(cat);
+        }
+      }
+
+      const missing = wardrobeItems.filter((item) => {
+        if (neededCats.size > 0 && !neededCats.has(item.category)) return false;
+        const cached = cachedEmbeddings.get(item.id);
+        return !cached || cached.fileName !== item.fileName;
+      });
+
+      const extractor = await getEmbPipeline(statusEl, progressEl);
+
+      if (missing.length > 0) {
+        progressEl.max = missing.length;
+        progressEl.value = 0;
+        for (let i = 0; i < missing.length; i++) {
+          const item = missing[i];
+          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
+          try {
+            let canvas;
+            try {
+              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
+            } catch {
+              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
+            }
+            const rawImg = await RawImage.fromCanvas(canvas);
+            const vec = await embedRawImage(extractor, rawImg);
+            cachedEmbeddings.set(item.id, {
+              id: item.id,
+              fileName: item.fileName,
+              vector: vec,
+            });
+            await saveEmbedding(item.id, item.fileName, vec);
+          } catch (err) {
+            console.warn(`Failed to index garment ${item.id}:`, err);
+          }
+          progressEl.value = i + 1;
+        }
       }
 
       const newSlots = [];
@@ -720,36 +728,6 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
         throw new Error(`Failed to fetch wardrobe index (HTTP ${wardrobeRes.status})`);
       }
       const { items: wardrobeItems } = await wardrobeRes.json();
-      const missing = wardrobeItems.filter((item) => {
-        const cached = cachedEmbeddings.get(item.id);
-        return !cached || cached.fileName !== item.fileName;
-      });
-
-      const extractor = await getEmbPipeline(statusEl, progressEl);
-      if (missing.length > 0) {
-        progressEl.max = missing.length;
-        progressEl.value = 0;
-        for (let i = 0; i < missing.length; i++) {
-          const item = missing[i];
-          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
-          try {
-            let canvas;
-            try {
-              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
-            } catch {
-              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
-            }
-            const rawImg = await RawImage.fromCanvas(canvas);
-            const vec = await embedRawImage(extractor, rawImg);
-            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec });
-            await saveEmbedding(item.id, item.fileName, vec);
-          } catch (err) {
-            console.warn(`Failed to index garment ${item.id}:`, err);
-          }
-          progressEl.value = i + 1;
-        }
-      }
-
       progressEl.removeAttribute('value');
       statusEl.textContent = 'Loading clothing segmentation model...';
       const segmenter = await getSegPipeline(statusEl, progressEl);
@@ -787,6 +765,44 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       }
       if (shoeMask) {
         mergedSegments.push({ label: 'Shoes', maskData: shoeMask, width: shoeW, height: shoeH });
+      }
+
+      const neededCats = new Set();
+      for (const seg of mergedSegments) {
+        for (const cat of SLOT_CATEGORY_MAP[seg.label] || []) {
+          neededCats.add(cat);
+        }
+      }
+
+      const missing = wardrobeItems.filter((item) => {
+        if (neededCats.size > 0 && !neededCats.has(item.category)) return false;
+        const cached = cachedEmbeddings.get(item.id);
+        return !cached || cached.fileName !== item.fileName;
+      });
+
+      const extractor = await getEmbPipeline(statusEl, progressEl);
+      if (missing.length > 0) {
+        progressEl.max = missing.length;
+        progressEl.value = 0;
+        for (let i = 0; i < missing.length; i++) {
+          const item = missing[i];
+          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
+          try {
+            let canvas;
+            try {
+              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
+            } catch {
+              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
+            }
+            const rawImg = await RawImage.fromCanvas(canvas);
+            const vec = await embedRawImage(extractor, rawImg);
+            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec });
+            await saveEmbedding(item.id, item.fileName, vec);
+          } catch (err) {
+            console.warn(`Failed to index garment ${item.id}:`, err);
+          }
+          progressEl.value = i + 1;
+        }
       }
 
       const existingSet = getExistingGarmentIds();
