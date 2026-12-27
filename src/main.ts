@@ -110,6 +110,15 @@ async function bootstrap() {
     root: join(
       __dirname,
       '..',
+      'node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist',
+    ),
+    prefix: '/modules/transformers-ort',
+    decorateReply: false,
+  });
+  app.useStaticAssets({
+    root: join(
+      __dirname,
+      '..',
       'node_modules/@imgly/background-removal-data/dist',
     ),
     prefix: '/bg-removal-models',

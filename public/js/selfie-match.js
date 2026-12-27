@@ -6,8 +6,8 @@ import {
 
 env.allowLocalModels = false;
 env.backends.onnx.wasm.wasmPaths = {
-  mjs: '/modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs',
-  wasm: '/modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm',
+  mjs: '/modules/transformers-ort/ort-wasm-simd-threaded.asyncify.mjs',
+  wasm: '/modules/transformers-ort/ort-wasm-simd-threaded.asyncify.wasm',
 };
 env.backends.onnx.wasm.proxy = false;
 
