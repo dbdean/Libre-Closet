@@ -584,6 +584,8 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   const maskDialog = document.getElementById('maskEditorDialog');
   const previewWrap = document.getElementById('build-selfie-preview-wrap');
   const previewImg = document.getElementById('build-selfie-preview');
+  const scanBtn = document.getElementById('build-selfie-scan-btn');
+  const removeBtn = document.getElementById('build-selfie-remove-btn');
   const statusEl = document.getElementById('build-selfie-status');
   const progressEl = document.getElementById('build-selfie-progress');
   const suggestionsCard = document.getElementById('build-selfie-suggestions');
@@ -594,6 +596,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
 
   let pendingPhotoFile = null;
   let pendingNobgFile = null;
+  let pendingScanFile = null;
 
   function getExistingGarmentIds() {
     const ids = new Set();
@@ -825,16 +828,40 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   }
 
   function handleLocalSelfie(photoFile, nobgFile) {
-    if (!photoFile) return;
-    pendingPhotoFile = photoFile;
+    const scanFile = nobgFile || photoFile;
+    if (!scanFile) return;
+    pendingPhotoFile = photoFile || scanFile;
     pendingNobgFile = nobgFile || null;
+    pendingScanFile = scanFile;
     form.setAttribute('hx-boost', 'false');
-    const scanFile = pendingNobgFile || pendingPhotoFile;
     previewImg.src = URL.createObjectURL(scanFile);
     previewWrap.classList.remove('hidden');
+    removeBtn?.classList.remove('hidden');
+    suggestionsCard.classList.add('hidden');
+    statusEl.textContent = '';
     if (maskDialog?.open) maskDialog.close();
-    scanSelectedFile(scanFile);
   }
+
+  scanBtn?.addEventListener('click', () => {
+    if (!pendingScanFile) return;
+    scanBtn.disabled = true;
+    scanSelectedFile(pendingScanFile).finally(() => {
+      scanBtn.disabled = false;
+    });
+  });
+
+  removeBtn?.addEventListener('click', () => {
+    pendingPhotoFile = null;
+    pendingNobgFile = null;
+    pendingScanFile = null;
+    photoInput.value = '';
+    if (nobgInput) nobgInput.value = '';
+    previewImg.src = '';
+    previewWrap.classList.add('hidden');
+    removeBtn.classList.add('hidden');
+    suggestionsCard.classList.add('hidden');
+    statusEl.textContent = '';
+  });
 
   photoForm.addEventListener('local-selfie-submit', (e) => {
     handleLocalSelfie(
