@@ -12,8 +12,8 @@ env.backends.onnx.wasm.wasmPaths = {
 env.backends.onnx.wasm.proxy = false;
 
 const SEG_MODEL = 'Xenova/segformer_b2_clothes';
-const EMB_MODEL = 'Xenova/dinov2-small';
-const DB_NAME = 'libre-closet-selfie-match';
+const EMB_MODEL = 'Marqo/marqo-fashionSigLIP';
+const DB_NAME = 'libre-closet-selfie-match-v2';
 const STORE_NAME = 'embeddings';
 
 // Map SegFormer ATR clothing labels to Libre-Closet garment categories
@@ -150,7 +150,7 @@ function getEmbPipeline(statusEl, progressEl) {
     embPipelinePromise = createPipelineWithFallback(
       'image-feature-extraction',
       EMB_MODEL,
-      makeProgressCallback(statusEl, progressEl, 'DINOv2 vision model'),
+      makeProgressCallback(statusEl, progressEl, 'FashionSigLIP vision model'),
     ).catch((err) => {
       embPipelinePromise = null;
       throw err;
@@ -250,7 +250,7 @@ function extractMaskedCrop(selfieCanvas, maskData, width, height) {
     }
   }
 
-  if (count < width * height * 0.004 || maxX < minX) return null;
+  if (count < width * height * 0.001 || maxX < minX) return null;
 
   const boxW = maxX - minX + 1;
   const boxH = maxY - minY + 1;
@@ -704,6 +704,30 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       row.appendChild(addBtn);
       updateDisplay(selected);
       suggestionsList.appendChild(row);
+
+      if (slot.candidates.length > 1) {
+        const altsWrap = document.createElement('div');
+        altsWrap.className = 'flex items-center gap-2 pl-14 pb-1 overflow-x-auto';
+        const altsLabel = document.createElement('span');
+        altsLabel.className = 'text-[11px] text-base-content/50 shrink-0';
+        altsLabel.textContent = 'Swap:';
+        altsWrap.appendChild(altsLabel);
+
+        for (const cand of slot.candidates) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-ghost btn-xs p-0.5 h-auto min-h-0 border border-base-300 rounded';
+          btn.title = `${cand.item.name} (${Math.round(cand.score * 100)}%)`;
+          btn.innerHTML = `<img src="/file/nobg/${cand.item.fileName}" alt="${cand.item.name}" class="size-8 rounded object-cover" />`;
+          btn.addEventListener('click', () => {
+            updateDisplay(cand);
+            addBtn.textContent = 'Add';
+            addBtn.disabled = false;
+          });
+          altsWrap.appendChild(btn);
+        }
+        suggestionsList.appendChild(altsWrap);
+      }
     }
 
     addAllBtn.onclick = () => {
@@ -855,13 +879,14 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   }
 
   function handleLocalSelfie(photoFile, nobgFile) {
-    const scanFile = nobgFile || photoFile;
+    const previewFile = nobgFile || photoFile;
+    const scanFile = photoFile || nobgFile;
     if (!scanFile) return;
     pendingPhotoFile = photoFile || scanFile;
     pendingNobgFile = nobgFile || null;
     pendingScanFile = scanFile;
     form.setAttribute('hx-boost', 'false');
-    previewImg.src = URL.createObjectURL(scanFile);
+    previewImg.src = URL.createObjectURL(previewFile);
     previewWrap.classList.remove('hidden');
     removeBtn?.classList.remove('hidden');
     suggestionsCard.classList.add('hidden');
