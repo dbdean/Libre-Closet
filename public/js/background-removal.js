@@ -69,7 +69,7 @@ const MAX_MASK_SIZE = 1080;
  * @param {Blob} blob
  * @returns {Promise<Blob>}
  */
-const squarePadBlob = async (blob) => {
+const squarePadBlobMainThread = async (blob) => {
   const bitmap = await createImageBitmap(blob);
   const maxDim = Math.max(bitmap.width, bitmap.height);
   const scale = maxDim > MAX_MASK_SIZE ? MAX_MASK_SIZE / maxDim : 1;
@@ -91,13 +91,134 @@ const squarePadBlob = async (blob) => {
   return canvas.convertToBlob({ type: 'image/webp', quality: 0.95 });
 };
 
-let mod = await import('/modules/background-removal/index.mjs');
-let removeBackground = mod.removeBackground;
+let squarePadWorker = null;
+let squarePadJobId = 0;
+const squarePadPending = new Map();
+
+const getSquarePadWorker = () => {
+  if (squarePadWorker || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    return squarePadWorker;
+  }
+  try {
+    const worker = new Worker('/js/square-pad-worker.js');
+    worker.addEventListener('message', (event) => {
+      const { id, blob, error } = event.data || {};
+      const entry = squarePadPending.get(id);
+      if (!entry) return;
+      squarePadPending.delete(id);
+      if (error) entry.reject(new Error(error));
+      else entry.resolve(blob);
+    });
+    worker.addEventListener('error', (err) => {
+      for (const entry of squarePadPending.values()) {
+        entry.reject(err);
+      }
+      squarePadPending.clear();
+      squarePadWorker = null;
+    });
+    squarePadWorker = worker;
+  } catch {
+    squarePadWorker = null;
+  }
+  return squarePadWorker;
+};
+
+const squarePadBlob = async (blob) => {
+  const worker = getSquarePadWorker();
+  if (!worker) return squarePadBlobMainThread(blob);
+  try {
+    return await new Promise((resolve, reject) => {
+      const id = ++squarePadJobId;
+      squarePadPending.set(id, { resolve, reject });
+      worker.postMessage({ id, blob, maxSize: MAX_MASK_SIZE });
+    });
+  } catch {
+    return squarePadBlobMainThread(blob);
+  }
+};
+
+const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+let mainThreadModPromise = null;
+const getMainThreadMod = () => {
+  if (!mainThreadModPromise) {
+    mainThreadModPromise = import('/modules/background-removal/index.mjs');
+  }
+  return mainThreadModPromise;
+};
+
+let bgWorker = null;
+let bgWorkerJobId = 0;
+const bgWorkerPending = new Map();
+
+const getBgWorker = () => {
+  if (bgWorker || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    return bgWorker;
+  }
+  try {
+    const worker = new Worker('/js/bg-removal-worker.js', { type: 'module' });
+    worker.addEventListener('message', (event) => {
+      const { id, type, key, current, total, blob, error } = event.data || {};
+      const entry = bgWorkerPending.get(id);
+      if (!entry) return;
+      if (type === 'progress') {
+        activeProgressHandler?.(key, current, total);
+        return;
+      }
+      bgWorkerPending.delete(id);
+      if (type === 'error') {
+        entry.reject(new Error(error || 'Background removal worker error'));
+      } else {
+        entry.resolve(blob);
+      }
+    });
+    worker.addEventListener('error', (err) => {
+      for (const entry of bgWorkerPending.values()) {
+        entry.reject(err);
+      }
+      bgWorkerPending.clear();
+      bgWorker = null;
+    });
+    bgWorker = worker;
+  } catch {
+    bgWorker = null;
+  }
+  return bgWorker;
+};
+
+const removeBackground = async (blob, cfg) => {
+  const worker = getBgWorker();
+  if (worker) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const id = ++bgWorkerJobId;
+        bgWorkerPending.set(id, { resolve, reject });
+        worker.postMessage({ id, type: 'remove', blob });
+      });
+    } catch (err) {
+      console.warn('[bg-removal] Worker failed, falling back to main thread:', err);
+    }
+  }
+  const mod = await getMainThreadMod();
+  return mod.removeBackground(blob, cfg);
+};
 
 import { openMaskEditor } from '/js/mask-editor.js';
 
 export const initBackgroundRemoval = async () => {
   try {
+    const worker = getBgWorker();
+    if (worker) {
+      await new Promise((resolve, reject) => {
+        const id = ++bgWorkerJobId;
+        bgWorkerPending.set(id, { resolve, reject });
+        worker.postMessage({ id, type: 'preload' });
+      });
+      console.log('Asset preloading succeeded');
+      return;
+    }
+    const mod = await getMainThreadMod();
     mod.preload(config).then(() => {
       console.log('Asset preloading succeeded');
     });
@@ -148,6 +269,7 @@ export const wireUpPhotoInput = async () => {
     }
     if (bgStatusHint) bgStatusHint.textContent = '';
 
+    await nextFrame();
     const squareBlob = await squarePadBlob(file);
     if (runId !== activeUploadRunId || (dialog && !dialog.open)) {
       if (bgStatus) bgStatus.classList.add('hidden');
@@ -307,6 +429,7 @@ export const wireUpEditMaskBtn = async (fileName, garmentId) => {
     if (bgStatusHint) bgStatusHint.textContent = '';
     if (bgStatus) bgStatus.classList.remove('hidden');
     if (dialog && !dialog.open) dialog.showModal();
+    await nextFrame();
 
     let aborted = false;
     const onEarlyClose = () => {
