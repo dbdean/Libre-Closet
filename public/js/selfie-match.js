@@ -180,7 +180,7 @@ async function embedRawImage(extractor, rawImg) {
   return normalizeVector(output.data);
 }
 
-async function loadImageAsDataUrl(url) {
+async function loadImageAsCanvas(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
@@ -197,7 +197,7 @@ async function loadImageAsDataUrl(url) {
   const h = bitmap.height * scale;
   ctx.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
   bitmap.close();
-  return canvas.toDataURL('image/png');
+  return canvas;
 }
 
 async function urlToResizedCanvas(url, maxDim = 768) {
@@ -451,13 +451,13 @@ export function initOutfitSelfieScan({
           const item = missing[i];
           statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
           try {
-            let dataUrl;
+            let canvas;
             try {
-              dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
+              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
             } catch {
-              dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
             }
-            const rawImg = await RawImage.fromURL(dataUrl);
+            const rawImg = await RawImage.fromCanvas(canvas);
             const vec = await embedRawImage(extractor, rawImg);
             cachedEmbeddings.set(item.id, {
               id: item.id,
@@ -733,13 +733,13 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
           const item = missing[i];
           statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
           try {
-            let dataUrl;
+            let canvas;
             try {
-              dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
+              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
             } catch {
-              dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
             }
-            const rawImg = await RawImage.fromURL(dataUrl);
+            const rawImg = await RawImage.fromCanvas(canvas);
             const vec = await embedRawImage(extractor, rawImg);
             cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec });
             await saveEmbedding(item.id, item.fileName, vec);
