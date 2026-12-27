@@ -206,6 +206,20 @@ async function urlToResizedCanvas(url, maxDim = 768) {
   return canvas;
 }
 
+async function fileToResizedCanvas(file, maxDim = 768) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  return canvas;
+}
+
 function extractMaskedCrop(selfieCanvas, maskData, width, height) {
   let minX = width;
   let minY = height;
@@ -558,4 +572,299 @@ export function initOutfitSelfieScan({
   if (autoStart) {
     runScan();
   }
+}
+
+/**
+ * Initialize optional selfie upload + garment suggestions on /outfits/new and /outfits/:id/edit.
+ */
+export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
+  const fileInput = document.getElementById('build-selfie-input');
+  const previewWrap = document.getElementById('build-selfie-preview-wrap');
+  const previewImg = document.getElementById('build-selfie-preview');
+  const statusEl = document.getElementById('build-selfie-status');
+  const progressEl = document.getElementById('build-selfie-progress');
+  const suggestionsCard = document.getElementById('build-selfie-suggestions');
+  const suggestionsList = document.getElementById('build-selfie-list');
+  const addAllBtn = document.getElementById('build-selfie-add-all');
+  const form = document.querySelector('form[action="/outfits"], form[action^="/outfits/"]');
+  if (!fileInput || !form) return;
+
+  let pendingFile = null;
+
+  function getExistingGarmentIds() {
+    const ids = new Set();
+    form.querySelectorAll('input[name="garmentId"]').forEach((input) => {
+      const val = Number(input.value);
+      if (Number.isInteger(val) && val > 0) ids.add(val);
+    });
+    return ids;
+  }
+
+  function addGarmentToBuilder(item) {
+    const rowsList = document.getElementById('outfit-rows-list');
+    if (!rowsList || !window.htmx) return;
+    if (getExistingGarmentIds().has(item.id)) return;
+
+    const emptyRow = Array.from(rowsList.querySelectorAll('[data-category]')).find(
+      (row) => {
+        if (row.dataset.category !== item.category) return false;
+        const gid = row.querySelector('input[name="garmentId"]')?.value;
+        return !gid;
+      },
+    );
+
+    const url =
+      '/outfits/row-fragment?category=' +
+      encodeURIComponent(item.category) +
+      '&garmentId=' +
+      encodeURIComponent(item.id);
+
+    if (emptyRow) {
+      window.htmx.ajax('GET', url, { target: emptyRow, swap: 'outerHTML' });
+    } else {
+      window.htmx.ajax('GET', url, { target: '#outfit-rows-list', swap: 'beforeend' });
+    }
+  }
+
+  function renderSuggestions(newSlots) {
+    suggestionsList.innerHTML = '';
+    const activeSlots = [...newSlots];
+
+    for (const slot of newSlots) {
+      const row = document.createElement('div');
+      row.className = 'py-2 flex items-center gap-3';
+
+      let selected = slot.candidates[0];
+
+      const cropImg = document.createElement('img');
+      cropImg.src = slot.cropDataUrl;
+      cropImg.alt = slot.label;
+      cropImg.className = 'size-12 rounded border border-base-300 object-contain bg-white shrink-0';
+
+      const info = document.createElement('div');
+      info.className = 'flex-1 min-w-0';
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'btn btn-primary btn-xs shrink-0';
+      addBtn.textContent = 'Add';
+
+      function updateDisplay(match) {
+        selected = match;
+        const pct = Math.round(match.score * 100);
+        const archivedBadge = match.item.archived
+          ? `<span class="badge badge-warning badge-xs ml-1">${match.item.archiveReason || 'archived'}</span>`
+          : '';
+        info.innerHTML = `
+          <div class="text-[11px] font-semibold uppercase text-base-content/60">${slot.label}</div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <img src="/file/nobg/${match.item.fileName}" alt="" class="size-8 rounded object-cover border border-base-300 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-medium truncate">${match.item.name}${archivedBadge}</div>
+              <div class="text-[11px] text-base-content/60 truncate">${match.item.category} · ${pct}%</div>
+            </div>
+          </div>
+        `;
+      }
+
+      addBtn.addEventListener('click', () => {
+        addGarmentToBuilder(selected.item);
+        addBtn.textContent = 'Added';
+        addBtn.disabled = true;
+      });
+
+      row.appendChild(cropImg);
+      row.appendChild(info);
+      row.appendChild(addBtn);
+      updateDisplay(selected);
+      suggestionsList.appendChild(row);
+    }
+
+    addAllBtn.onclick = () => {
+      suggestionsList.querySelectorAll('button:not(:disabled)').forEach((btn) => btn.click());
+    };
+
+    suggestionsCard.classList.remove('hidden');
+  }
+
+  async function scanSelectedFile(file) {
+    suggestionsCard.classList.add('hidden');
+    progressEl.classList.remove('hidden');
+    progressEl.removeAttribute('value');
+    statusEl.textContent = 'Loading wardrobe index...';
+
+    try {
+      const [wardrobeRes, cachedEmbeddings] = await Promise.all([
+        fetch('/outfits/wardrobe-index'),
+        loadAllEmbeddings(),
+      ]);
+      if (!wardrobeRes.ok) {
+        throw new Error(`Failed to fetch wardrobe index (HTTP ${wardrobeRes.status})`);
+      }
+      const { items: wardrobeItems } = await wardrobeRes.json();
+      const missing = wardrobeItems.filter((item) => {
+        const cached = cachedEmbeddings.get(item.id);
+        return !cached || cached.fileName !== item.fileName;
+      });
+
+      const extractor = await getEmbPipeline(statusEl, progressEl);
+      if (missing.length > 0) {
+        progressEl.max = missing.length;
+        progressEl.value = 0;
+        for (let i = 0; i < missing.length; i++) {
+          const item = missing[i];
+          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
+          try {
+            let dataUrl;
+            try {
+              dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
+            } catch {
+              dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+            }
+            const rawImg = await RawImage.fromURL(dataUrl);
+            const vec = await embedRawImage(extractor, rawImg);
+            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec });
+            await saveEmbedding(item.id, item.fileName, vec);
+          } catch (err) {
+            console.warn(`Failed to index garment ${item.id}:`, err);
+          }
+          progressEl.value = i + 1;
+        }
+      }
+
+      progressEl.removeAttribute('value');
+      statusEl.textContent = 'Loading clothing segmentation model...';
+      const segmenter = await getSegPipeline(statusEl, progressEl);
+
+      progressEl.removeAttribute('value');
+      statusEl.textContent = 'Scanning selfie for garments...';
+      const selfieCanvas = await fileToResizedCanvas(file, 768);
+      const selfieRaw = await RawImage.fromCanvas(selfieCanvas);
+      const segments = await segmenter(selfieRaw);
+
+      const mergedSegments = [];
+      let shoeMask = null;
+      let shoeW = 0;
+      let shoeH = 0;
+
+      for (const seg of segments) {
+        if (seg.label === 'Left-shoe' || seg.label === 'Right-shoe') {
+          const data = seg.mask.data;
+          if (!shoeMask) {
+            shoeMask = new Uint8Array(data.length);
+            shoeW = seg.mask.width;
+            shoeH = seg.mask.height;
+          }
+          for (let i = 0; i < data.length; i++) {
+            if (data[i] > 0) shoeMask[i] = 255;
+          }
+        } else if (SLOT_CATEGORY_MAP[seg.label]) {
+          mergedSegments.push({
+            label: seg.label,
+            maskData: seg.mask.data,
+            width: seg.mask.width,
+            height: seg.mask.height,
+          });
+        }
+      }
+      if (shoeMask) {
+        mergedSegments.push({ label: 'Shoes', maskData: shoeMask, width: shoeW, height: shoeH });
+      }
+
+      const existingSet = getExistingGarmentIds();
+      const newSlots = [];
+
+      for (const seg of mergedSegments) {
+        const cropCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height);
+        if (!cropCanvas) continue;
+
+        statusEl.textContent = `Matching ${seg.label}...`;
+        const cropDataUrl = cropCanvas.toDataURL('image/png');
+        const cropRaw = await RawImage.fromCanvas(cropCanvas);
+        const cropVec = await embedRawImage(extractor, cropRaw);
+
+        const allowedCats = SLOT_CATEGORY_MAP[seg.label] || [];
+        const scored = [];
+        for (const item of wardrobeItems) {
+          if (allowedCats.length > 0 && !allowedCats.includes(item.category)) continue;
+          const emb = cachedEmbeddings.get(item.id);
+          if (!emb) continue;
+          scored.push({ item, score: cosineSimilarity(cropVec, emb.vector) });
+        }
+
+        scored.sort((a, b) => b.score - a.score);
+        if (scored.length === 0) continue;
+        if (existingSet.has(scored[0].item.id)) continue;
+
+        const nonExisting = scored.filter((c) => !existingSet.has(c.item.id));
+        if (nonExisting.length === 0) continue;
+
+        newSlots.push({
+          label: seg.label,
+          cropDataUrl,
+          candidates: nonExisting.slice(0, 5),
+        });
+      }
+
+      progressEl.classList.add('hidden');
+      if (newSlots.length > 0) {
+        statusEl.textContent = `Found ${newSlots.length} item${newSlots.length === 1 ? '' : 's'} in selfie.`;
+        renderSuggestions(newSlots);
+      } else {
+        statusEl.textContent = 'No additional garments found in this selfie.';
+      }
+    } catch (err) {
+      console.error('Build outfit selfie scan failed:', err);
+      progressEl.classList.add('hidden');
+      statusEl.textContent = `Scan error: ${err.message || err}`;
+    }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    pendingFile = file;
+    previewImg.src = URL.createObjectURL(file);
+    previewWrap.classList.remove('hidden');
+    scanSelectedFile(file);
+  });
+
+  // Also upload the selected selfie when saving the outfit
+  form.addEventListener('submit', async (e) => {
+    if (!pendingFile) return;
+    e.preventDefault();
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    statusEl.textContent = 'Saving outfit and attaching selfie...';
+
+    try {
+      const params = new URLSearchParams();
+      for (const [k, v] of new FormData(form).entries()) {
+        params.append(k, String(v));
+      }
+      const res = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params,
+        redirect: 'follow',
+      });
+      const match = res.url.match(/\/outfits\/(\d+)/);
+      const targetOutfitId = outfitId || (match ? match[1] : null);
+
+      if (targetOutfitId) {
+        const selfieFd = new FormData();
+        selfieFd.append('photo', pendingFile, pendingFile.name || 'selfie.jpg');
+        await fetch(`/outfits/${targetOutfitId}/selfie`, {
+          method: 'POST',
+          body: selfieFd,
+        });
+      }
+      window.location.href = res.url || (targetOutfitId ? `/outfits/${targetOutfitId}` : '/outfits');
+    } catch (err) {
+      console.error('Failed to save outfit with selfie:', err);
+      if (submitBtn) submitBtn.disabled = false;
+      statusEl.textContent = `Save error: ${err.message || err}`;
+    }
+  });
 }

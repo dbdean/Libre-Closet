@@ -35,6 +35,32 @@
   >
     <input type="hidden" name="returnTo" value="{{returnTo}}" />
     {{#if returnToWeek}}<input type="hidden" name="returnToWeek" value="{{returnToWeek}}" />{{/if}}
+    <div class="card bg-base-100 shadow-sm mb-2">
+      <div class="card-body p-3 gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-sm">Selfie (optional)</span>
+          <span id="build-selfie-status" class="text-xs text-base-content/60 text-right"></span>
+        </div>
+        <input
+          id="build-selfie-input"
+          type="file"
+          accept="image/*"
+          class="file-input file-input-bordered file-input-sm w-full"
+        />
+        <progress id="build-selfie-progress" class="progress progress-primary w-full hidden" value="0" max="100"></progress>
+        <div id="build-selfie-preview-wrap" class="hidden flex items-start gap-3 pt-1">
+          <img id="build-selfie-preview" alt="Selfie preview" class="size-20 rounded object-cover border border-base-300 shrink-0" />
+          <div id="build-selfie-suggestions" class="hidden flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-semibold">Found in selfie</span>
+              <button id="build-selfie-add-all" type="button" class="btn btn-outline btn-xs">Add All</button>
+            </div>
+            <div id="build-selfie-list" class="flex flex-col divide-y divide-base-300"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="card bg-base-100 shadow-sm mb-4">
       <div
         id="outfit-rows-list"
@@ -234,3 +260,11 @@
 </dialog>
 
 {{>garmentModal}} {{>dock}}
+
+{{#if categoryRows.length}}
+<script type="module">
+  import('/js/selfie-match.js').then(({ initBuildOutfitSelfieScan }) => {
+    initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
+  });
+</script>
+{{/if}}
