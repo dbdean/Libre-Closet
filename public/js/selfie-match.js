@@ -824,23 +824,32 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     }
   }
 
-  photoForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const photoFile = photoInput.files?.[0];
-    if (!photoFile) return;
-    pendingPhotoFile = photoFile;
-    pendingNobgFile = nobgInput?.files?.[0] || null;
-    const scanFile = pendingNobgFile || pendingPhotoFile;
-    previewImg.src = URL.createObjectURL(scanFile);
-    previewWrap.classList.remove('hidden');
-    if (maskDialog?.open) maskDialog.close();
-    scanSelectedFile(scanFile);
-  });
+  photoForm.addEventListener(
+    'submit',
+    (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const photoFile = photoInput.files?.[0];
+      if (!photoFile) return;
+      pendingPhotoFile = photoFile;
+      pendingNobgFile = nobgInput?.files?.[0] || null;
+      form.setAttribute('hx-boost', 'false');
+      const scanFile = pendingNobgFile || pendingPhotoFile;
+      previewImg.src = URL.createObjectURL(scanFile);
+      previewWrap.classList.remove('hidden');
+      if (maskDialog?.open) maskDialog.close();
+      scanSelectedFile(scanFile);
+    },
+    true,
+  );
 
   // Also upload the selected selfie (and nobg mask) when saving the outfit
-  form.addEventListener('submit', async (e) => {
-    if (!pendingPhotoFile) return;
-    e.preventDefault();
+  form.addEventListener(
+    'submit',
+    async (e) => {
+      if (!pendingPhotoFile) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
 
     const submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
@@ -877,5 +886,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       if (submitBtn) submitBtn.disabled = false;
       statusEl.textContent = `Save error: ${err.message || err}`;
     }
-  });
+  },
+  true,
+  );
 }

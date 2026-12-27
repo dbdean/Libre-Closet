@@ -213,11 +213,16 @@ export class OutfitController {
     @I18n() i18n: I18nContext,
   ) {
     if (!category?.trim()) return reply.status(400).send();
-    const garments = await this.garmentService.findAll(this.userId(req));
-    const items = garments.filter((g) => g.category === category);
+    const parsedGarmentId = garmentIdStr ? Number(garmentIdStr) : NaN;
+    const garments = await this.garmentService.findAll(
+      this.userId(req),
+      Number.isInteger(parsedGarmentId) ? { archived: 'true' } : {},
+    );
+    const items = garments.filter(
+      (g) => g.category === category && (!g.archived || g.id === parsedGarmentId),
+    );
     const count = items.length;
     let idx: number;
-    const parsedGarmentId = garmentIdStr ? Number(garmentIdStr) : NaN;
     if (Number.isInteger(parsedGarmentId)) {
       const foundIdx = items.findIndex((g) => g.id === parsedGarmentId);
       idx = foundIdx >= 0 ? foundIdx + 1 : 1;

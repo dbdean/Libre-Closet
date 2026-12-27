@@ -28,6 +28,7 @@
     <form
       id="photoUploadForm"
       {{#if localSelfieMode}}
+      hx-boost="false"
       data-local-selfie="true"
       {{else}}
       {{#if outfit}}
