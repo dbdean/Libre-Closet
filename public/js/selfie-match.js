@@ -14,7 +14,7 @@ env.backends.onnx.wasm.proxy = false;
 const SEG_MODEL = 'Xenova/segformer_b2_clothes';
 const EMB_MODEL = 'Marqo/marqo-fashionSigLIP';
 const DB_NAME = 'libre-closet-selfie-match-v2';
-const STORE_NAME = 'embeddings';
+const STORE_NAME = 'embeddings_v3';
 const MODEL_CACHE_STORE = 'models';
 
 // Map SegFormer ATR clothing labels to Libre-Closet garment categories
@@ -37,7 +37,7 @@ let embPipelinePromise = null;
 // --- IndexedDB Helpers ---
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
+    const req = indexedDB.open(DB_NAME, 3);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE_NAME)) {
         req.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
@@ -111,6 +111,7 @@ async function loadAllEmbeddings() {
           id: row.id,
           fileName: row.fileName,
           vector: new Float32Array(row.vector),
+          hist: row.hist ? new Float32Array(row.hist) : null,
         });
       }
       resolve(map);
@@ -119,7 +120,7 @@ async function loadAllEmbeddings() {
   });
 }
 
-async function saveEmbedding(id, fileName, vector) {
+async function saveEmbedding(id, fileName, vector, hist) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -127,6 +128,7 @@ async function saveEmbedding(id, fileName, vector) {
       id,
       fileName,
       vector: Array.from(vector),
+      hist: hist ? Array.from(hist) : null,
     });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -232,6 +234,26 @@ async function embedRawImage(extractor, rawImg) {
   return normalizeVector(output.data);
 }
 
+function computeColorHistFromCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const bins = new Float32Array(64);
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const a = data[i + 3];
+    if (a < 128) continue;
+    if (r > 245 && g > 245 && b > 245) continue;
+    const idx = ((r >> 6) << 4) | ((g >> 6) << 2) | (b >> 6);
+    bins[idx] += 1;
+    total++;
+  }
+  if (total > 0) normalizeVector(bins);
+  return normalizeVector(bins);
+}
+
 async function loadImageAsCanvas(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -283,7 +305,7 @@ async function fileToResizedCanvas(file, maxDim = 768) {
   return canvas;
 }
 
-function extractMaskedCrop(selfieCanvas, maskData, width, height) {
+function extractMaskedCrop(selfieCanvas, maskData, width, height, useMask = true) {
   let minX = width;
   let minY = height;
   let maxX = -1;
@@ -325,7 +347,7 @@ function extractMaskedCrop(selfieCanvas, maskData, width, height) {
 
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
-      if (maskData[y * width + x] > 0) {
+      if (!useMask || maskData[y * width + x] > 0) {
         const srcIdx = (y * width + x) * 4;
         const dstIdx = ((y + offsetY) * side + (x + offsetX)) * 4;
         outImg.data[dstIdx] = srcImg.data[srcIdx];
@@ -564,12 +586,14 @@ export function initOutfitSelfieScan({
             }
             const rawImg = await RawImage.fromCanvas(canvas);
             const vec = await embedRawImage(extractor, rawImg);
+            const hist = computeColorHistFromCanvas(canvas);
             cachedEmbeddings.set(item.id, {
               id: item.id,
               fileName: item.fileName,
               vector: vec,
+              hist,
             });
-            await saveEmbedding(item.id, item.fileName, vec);
+            await saveEmbedding(item.id, item.fileName, vec, hist);
           } catch (err) {
             console.warn(`Failed to index garment ${item.id}:`, err);
           }
@@ -584,13 +608,28 @@ export function initOutfitSelfieScan({
           seg.maskData,
           seg.width,
           seg.height,
+          true,
         );
-        if (!cropCanvas) continue;
+        const bboxCanvas = extractMaskedCrop(
+          selfieCanvas,
+          seg.maskData,
+          seg.width,
+          seg.height,
+          false,
+        );
+        if (!cropCanvas || !bboxCanvas) continue;
 
         statusEl.textContent = `Matching ${seg.label}...`;
         const cropDataUrl = cropCanvas.toDataURL('image/png');
-        const cropRaw = await RawImage.fromCanvas(cropCanvas);
-        const cropVec = await embedRawImage(extractor, cropRaw);
+        const cropVec = await embedRawImage(
+          extractor,
+          await RawImage.fromCanvas(cropCanvas),
+        );
+        const bboxVec = await embedRawImage(
+          extractor,
+          await RawImage.fromCanvas(bboxCanvas),
+        );
+        const cropHist = computeColorHistFromCanvas(cropCanvas);
 
         const allowedCats = SLOT_CATEGORY_MAP[seg.label] || [];
         const scored = [];
@@ -601,9 +640,12 @@ export function initOutfitSelfieScan({
           }
           const emb = cachedEmbeddings.get(item.id);
           if (!emb) continue;
+          const visMasked = cosineSimilarity(cropVec, emb.vector);
+          const visBbox = cosineSimilarity(bboxVec, emb.vector);
+          const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
           scored.push({
             item,
-            score: cosineSimilarity(cropVec, emb.vector),
+            score: 0.5 * visMasked + 0.35 * visBbox + 0.15 * colSim,
           });
         }
 
@@ -872,8 +914,9 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
             }
             const rawImg = await RawImage.fromCanvas(canvas);
             const vec = await embedRawImage(extractor, rawImg);
-            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec });
-            await saveEmbedding(item.id, item.fileName, vec);
+            const hist = computeColorHistFromCanvas(canvas);
+            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec, hist });
+            await saveEmbedding(item.id, item.fileName, vec, hist);
           } catch (err) {
             console.warn(`Failed to index garment ${item.id}:`, err);
           }
@@ -885,13 +928,15 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       const newSlots = [];
 
       for (const seg of mergedSegments) {
-        const cropCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height);
-        if (!cropCanvas) continue;
+        const cropCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height, true);
+        const bboxCanvas = extractMaskedCrop(selfieCanvas, seg.maskData, seg.width, seg.height, false);
+        if (!cropCanvas || !bboxCanvas) continue;
 
         statusEl.textContent = `Matching ${seg.label}...`;
         const cropDataUrl = cropCanvas.toDataURL('image/png');
-        const cropRaw = await RawImage.fromCanvas(cropCanvas);
-        const cropVec = await embedRawImage(extractor, cropRaw);
+        const cropVec = await embedRawImage(extractor, await RawImage.fromCanvas(cropCanvas));
+        const bboxVec = await embedRawImage(extractor, await RawImage.fromCanvas(bboxCanvas));
+        const cropHist = computeColorHistFromCanvas(cropCanvas);
 
         const allowedCats = SLOT_CATEGORY_MAP[seg.label] || [];
         const scored = [];
@@ -899,7 +944,13 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
           if (allowedCats.length > 0 && !allowedCats.includes(item.category)) continue;
           const emb = cachedEmbeddings.get(item.id);
           if (!emb) continue;
-          scored.push({ item, score: cosineSimilarity(cropVec, emb.vector) });
+          const visMasked = cosineSimilarity(cropVec, emb.vector);
+          const visBbox = cosineSimilarity(bboxVec, emb.vector);
+          const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
+          scored.push({
+            item,
+            score: 0.5 * visMasked + 0.35 * visBbox + 0.15 * colSim,
+          });
         }
 
         scored.sort((a, b) => b.score - a.score);
