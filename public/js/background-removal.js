@@ -139,13 +139,85 @@ const squarePadBlob = async (blob) => {
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-let mod = await import('/modules/background-removal/index.mjs');
-let removeBackground = mod.removeBackground;
+let mainThreadModPromise = null;
+const getMainThreadMod = () => {
+  if (!mainThreadModPromise) {
+    mainThreadModPromise = import('/modules/background-removal/index.mjs');
+  }
+  return mainThreadModPromise;
+};
+
+let bgWorker = null;
+let bgWorkerJobId = 0;
+const bgWorkerPending = new Map();
+
+const getBgWorker = () => {
+  if (bgWorker || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    return bgWorker;
+  }
+  try {
+    const worker = new Worker('/js/bg-removal-worker.js', { type: 'module' });
+    worker.addEventListener('message', (event) => {
+      const { id, type, key, current, total, blob, error } = event.data || {};
+      const entry = bgWorkerPending.get(id);
+      if (!entry) return;
+      if (type === 'progress') {
+        activeProgressHandler?.(key, current, total);
+        return;
+      }
+      bgWorkerPending.delete(id);
+      if (type === 'error') {
+        entry.reject(new Error(error || 'Background removal worker error'));
+      } else {
+        entry.resolve(blob);
+      }
+    });
+    worker.addEventListener('error', (err) => {
+      for (const entry of bgWorkerPending.values()) {
+        entry.reject(err);
+      }
+      bgWorkerPending.clear();
+      bgWorker = null;
+    });
+    bgWorker = worker;
+  } catch {
+    bgWorker = null;
+  }
+  return bgWorker;
+};
+
+const removeBackground = async (blob, cfg) => {
+  const worker = getBgWorker();
+  if (worker) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const id = ++bgWorkerJobId;
+        bgWorkerPending.set(id, { resolve, reject });
+        worker.postMessage({ id, type: 'remove', blob });
+      });
+    } catch (err) {
+      console.warn('[bg-removal] Worker failed, falling back to main thread:', err);
+    }
+  }
+  const mod = await getMainThreadMod();
+  return mod.removeBackground(blob, cfg);
+};
 
 import { openMaskEditor } from '/js/mask-editor.js';
 
 export const initBackgroundRemoval = async () => {
   try {
+    const worker = getBgWorker();
+    if (worker) {
+      await new Promise((resolve, reject) => {
+        const id = ++bgWorkerJobId;
+        bgWorkerPending.set(id, { resolve, reject });
+        worker.postMessage({ id, type: 'preload' });
+      });
+      console.log('Asset preloading succeeded');
+      return;
+    }
+    const mod = await getMainThreadMod();
     mod.preload(config).then(() => {
       console.log('Asset preloading succeeded');
     });
