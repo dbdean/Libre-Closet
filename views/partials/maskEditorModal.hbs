@@ -235,7 +235,7 @@
         {{!-- Processing overlay over the photo so user doesn't edit before mask is ready --}}
         <div
           id="bgStatus"
-          class="hidden absolute inset-0 z-30 flex items-center justify-center bg-base-100/60 backdrop-blur-[2px] rounded-box p-4"
+          class="hidden absolute inset-0 z-30 flex items-center justify-center bg-base-100/80 rounded-box p-4"
           data-text-default="{{t 'lang.REMOVING_BACKGROUND'}}"
           data-text-downloading="{{t 'lang.BG_STAGE_DOWNLOADING'}}"
           data-text-decoding="{{t 'lang.BG_STAGE_DECODING'}}"
@@ -247,7 +247,26 @@
         >
           <div class="flex flex-col items-center gap-1.5 text-center bg-base-100/95 border border-base-300 shadow-lg rounded-xl px-4 py-3 max-w-xs">
             <div class="flex items-center gap-2 text-sm font-medium">
-              <span class="loading loading-spinner loading-sm"></span>
+              <svg
+                class="h-5 w-5 shrink-0 animate-spin will-change-transform text-current"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="9.5"
+                  stroke="currentColor"
+                  stroke-width="3"
+                ></circle>
+                <path
+                  class="opacity-90"
+                  fill="currentColor"
+                  d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5h-3a6.5 6.5 0 0 0-6.5-6.5v-3Z"
+                ></path>
+              </svg>
               <span id="bgStatusText">{{t 'lang.REMOVING_BACKGROUND'}}</span>
             </div>
             <span id="bgStatusHint" class="text-xs text-base-content/70"
