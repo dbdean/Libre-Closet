@@ -27,28 +27,8 @@ const SLOT_CATEGORY_MAP = {
   Bag: ['bags'],
 };
 
-const wardrobeItems = JSON.parse(
-  document.getElementById('wardrobe-data')?.textContent || '[]',
-);
-
-const indexStatusEl = document.getElementById('index-status');
-const indexBtn = document.getElementById('index-btn');
-const clearIndexBtn = document.getElementById('clear-index-btn');
-const indexProgress = document.getElementById('index-progress');
-const selfieInput = document.getElementById('selfie-input');
-const selfiePreviewWrap = document.getElementById('selfie-preview-wrap');
-const selfiePreview = document.getElementById('selfie-preview');
-const analyzeBtn = document.getElementById('analyze-btn');
-const matchStatusEl = document.getElementById('match-status');
-const matchProgress = document.getElementById('match-progress');
-const includeArchivedEl = document.getElementById('include-archived');
-const outfitForm = document.getElementById('outfit-form');
-const matchesList = document.getElementById('matches-list');
-
 let segPipelinePromise = null;
 let embPipelinePromise = null;
-let cachedEmbeddings = new Map(); // garmentId -> { id, fileName, vector: Float32Array }
-let currentSelfieFile = null;
 
 // --- IndexedDB Helpers ---
 function openDb() {
@@ -98,16 +78,6 @@ async function saveEmbedding(id, fileName, vector) {
   });
 }
 
-async function clearAllEmbeddings() {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
 // --- Model Loaders ---
 function makeProgressCallback(statusEl, progressEl, label) {
   return (info) => {
@@ -122,7 +92,7 @@ function makeProgressCallback(statusEl, progressEl, label) {
       statusEl.textContent = `Downloading ${label}: ${Math.round(info.progress)}%${mb}`;
     } else if (info.status === 'initiate') {
       progressEl.classList.remove('hidden');
-      progressEl.removeAttribute('value'); // indeterminate while starting
+      progressEl.removeAttribute('value');
       statusEl.textContent = `Preparing ${label} (${info.file || 'model'})...`;
     } else if (info.status === 'ready') {
       statusEl.textContent = `${label} ready.`;
@@ -150,7 +120,7 @@ async function createPipelineWithFallback(task, model, progressCallback) {
   });
 }
 
-function getSegPipeline(statusEl = matchStatusEl, progressEl = matchProgress) {
+function getSegPipeline(statusEl, progressEl) {
   if (!segPipelinePromise) {
     segPipelinePromise = createPipelineWithFallback(
       'image-segmentation',
@@ -164,7 +134,7 @@ function getSegPipeline(statusEl = matchStatusEl, progressEl = matchProgress) {
   return segPipelinePromise;
 }
 
-function getEmbPipeline(statusEl = indexStatusEl, progressEl = indexProgress) {
+function getEmbPipeline(statusEl, progressEl) {
   if (!embPipelinePromise) {
     embPipelinePromise = createPipelineWithFallback(
       'image-feature-extraction',
@@ -209,7 +179,6 @@ async function loadImageAsDataUrl(url) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  // White background so transparent nobg PNG/WebP matches masked selfie crops
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, size, size);
   const scale = Math.min(size / bitmap.width, size / bitmap.height);
@@ -220,8 +189,11 @@ async function loadImageAsDataUrl(url) {
   return canvas.toDataURL('image/png');
 }
 
-async function resizeSelfieToCanvas(file, maxDim = 768) {
-  const bitmap = await createImageBitmap(file);
+async function urlToResizedCanvas(url, maxDim = 768) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to load selfie (HTTP ${res.status})`);
+  const blob = await res.blob();
+  const bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale);
   const h = Math.round(bitmap.height * scale);
@@ -234,9 +206,6 @@ async function resizeSelfieToCanvas(file, maxDim = 768) {
   return canvas;
 }
 
-/**
- * Extract a square white-background crop containing only the masked garment pixels.
- */
 function extractMaskedCrop(selfieCanvas, maskData, width, height) {
   let minX = width;
   let minY = height;
@@ -256,7 +225,6 @@ function extractMaskedCrop(selfieCanvas, maskData, width, height) {
     }
   }
 
-  // Skip tiny noise regions (< 0.4% of image)
   if (count < width * height * 0.004 || maxX < minX) return null;
 
   const boxW = maxX - minX + 1;
@@ -295,332 +263,299 @@ function extractMaskedCrop(selfieCanvas, maskData, width, height) {
   return cropCanvas;
 }
 
-// --- Indexing ---
-function getMissingItems() {
-  return wardrobeItems.filter((item) => {
-    const cached = cachedEmbeddings.get(item.id);
-    return !cached || cached.fileName !== item.fileName;
-  });
-}
+/**
+ * Initialize inline selfie-to-garment scanning on /outfits/:id.
+ */
+export function initOutfitSelfieScan({
+  outfitId,
+  selfieFileName,
+  existingGarmentIds = [],
+  autoStart = false,
+}) {
+  const panel = document.getElementById('selfie-match-panel');
+  if (!panel) return;
 
-function updateIndexUI() {
-  const missing = getMissingItems();
-  const indexedCount = wardrobeItems.length - missing.length;
-  indexStatusEl.textContent = `${indexedCount} / ${wardrobeItems.length} garments indexed in browser cache.`;
-  indexBtn.disabled = missing.length === 0;
-  indexBtn.textContent =
-    missing.length > 0 ? `Index Remaining (${missing.length})` : 'All Indexed';
-  clearIndexBtn.classList.toggle('hidden', indexedCount === 0);
-}
+  const scanBtn = document.getElementById('selfie-scan-btn');
+  const statusEl = document.getElementById('selfie-scan-status');
+  const progressEl = document.getElementById('selfie-scan-progress');
+  const resultsForm = document.getElementById('selfie-scan-results');
+  const matchesList = document.getElementById('selfie-scan-list');
+  const summaryTitle = document.getElementById('selfie-scan-summary');
 
-async function runIndexing() {
-  const missing = getMissingItems();
-  if (missing.length === 0) return;
+  const existingSet = new Set(existingGarmentIds.map(Number));
 
-  indexBtn.disabled = true;
-  indexProgress.classList.remove('hidden');
-  indexProgress.removeAttribute('value');
-  indexStatusEl.textContent = 'Loading DINOv2 embedding model...';
+  function renderNewMatches(newSlots) {
+    matchesList.innerHTML = '';
+    summaryTitle.textContent = `Found ${newSlots.length} additional item${newSlots.length === 1 ? '' : 's'} in this selfie`;
 
-  try {
-    const extractor = await getEmbPipeline(indexStatusEl, indexProgress);
-    indexProgress.max = missing.length;
-    indexProgress.value = 0;
+    for (const slot of newSlots) {
+      const row = document.createElement('div');
+      row.className = 'py-3 flex flex-col gap-2';
 
-    for (let i = 0; i < missing.length; i++) {
-      const item = missing[i];
-      indexStatusEl.textContent = `Indexing ${i + 1} / ${missing.length}: ${item.name}`;
-      try {
-        let dataUrl;
-        try {
-          dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
-        } catch {
-          dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+      let selectedMatch = slot.candidates[0];
+
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center gap-3';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'checkbox checkbox-primary checkbox-sm';
+      checkbox.checked = true;
+
+      const cropImg = document.createElement('img');
+      cropImg.src = slot.cropDataUrl;
+      cropImg.alt = slot.label;
+      cropImg.className = 'size-14 rounded border border-base-300 object-contain bg-white shrink-0';
+
+      const infoWrap = document.createElement('div');
+      infoWrap.className = 'flex-1 min-w-0';
+
+      const slotBadge = document.createElement('div');
+      slotBadge.className = 'text-xs font-semibold uppercase tracking-wide text-base-content/60';
+      slotBadge.textContent = slot.label;
+
+      const selectedDisplay = document.createElement('div');
+      selectedDisplay.className = 'flex items-center gap-2 mt-1';
+
+      const hiddenCat = document.createElement('input');
+      hiddenCat.type = 'hidden';
+      hiddenCat.name = 'category';
+
+      const hiddenId = document.createElement('input');
+      hiddenId.type = 'hidden';
+      hiddenId.name = 'garmentId';
+
+      function updateSelected(match) {
+        selectedMatch = match;
+        if (match && checkbox.checked) {
+          hiddenCat.value = match.item.category;
+          hiddenId.value = String(match.item.id);
+          hiddenCat.disabled = false;
+          hiddenId.disabled = false;
+        } else {
+          hiddenCat.disabled = true;
+          hiddenId.disabled = true;
         }
-        const rawImg = await RawImage.fromURL(dataUrl);
-        const vec = await embedRawImage(extractor, rawImg);
-        cachedEmbeddings.set(item.id, {
-          id: item.id,
-          fileName: item.fileName,
-          vector: vec,
-        });
-        await saveEmbedding(item.id, item.fileName, vec);
-      } catch (err) {
-        console.warn(`Failed to index garment ${item.id}:`, err);
-      }
-      indexProgress.value = i + 1;
-    }
 
-    indexProgress.classList.add('hidden');
-    updateIndexUI();
-  } catch (err) {
-    console.error('Indexing failed:', err);
-    indexProgress.classList.add('hidden');
-    indexStatusEl.textContent = `Error loading model: ${err.message || err}`;
-    indexBtn.disabled = false;
-  }
-}
-
-// --- Selfie Matching ---
-function renderMatches(slots) {
-  matchesList.innerHTML = '';
-
-  if (slots.length === 0) {
-    matchesList.innerHTML =
-      '<p class="text-sm text-base-content/60 py-4">No garments detected in this photo. Try a clearer full-body shot.</p>';
-    outfitForm.classList.remove('hidden');
-    return;
-  }
-
-  for (const slot of slots) {
-    const row = document.createElement('div');
-    row.className = 'py-3 flex flex-col gap-3';
-
-    let selectedMatch = slot.candidates[0] || null;
-
-    const topHtml = document.createElement('div');
-    topHtml.className = 'flex items-center gap-3';
-
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.className = 'checkbox checkbox-primary checkbox-sm';
-    checkbox.checked = Boolean(selectedMatch);
-
-    const cropImg = document.createElement('img');
-    cropImg.src = slot.cropDataUrl;
-    cropImg.alt = slot.label;
-    cropImg.className = 'size-16 rounded border border-base-300 object-contain bg-white shrink-0';
-
-    const infoWrap = document.createElement('div');
-    infoWrap.className = 'flex-1 min-w-0';
-
-    const slotBadge = document.createElement('div');
-    slotBadge.className = 'text-xs font-semibold uppercase tracking-wide text-base-content/60';
-    slotBadge.textContent = slot.label;
-
-    const selectedDisplay = document.createElement('div');
-    selectedDisplay.className = 'flex items-center gap-2 mt-1';
-
-    const hiddenCat = document.createElement('input');
-    hiddenCat.type = 'hidden';
-    hiddenCat.name = 'category';
-
-    const hiddenId = document.createElement('input');
-    hiddenId.type = 'hidden';
-    hiddenId.name = 'garmentId';
-
-    function updateSelected(match) {
-      selectedMatch = match;
-      if (match && checkbox.checked) {
-        hiddenCat.value = match.item.category;
-        hiddenId.value = String(match.item.id);
-        hiddenCat.disabled = false;
-        hiddenId.disabled = false;
-      } else {
-        hiddenCat.disabled = true;
-        hiddenId.disabled = true;
-      }
-
-      if (!match) {
-        selectedDisplay.innerHTML =
-          '<span class="text-xs text-base-content/50">No matching wardrobe item found</span>';
-        return;
-      }
-
-      const pct = Math.round(match.score * 100);
-      const archivedBadge = match.item.archived
-        ? `<span class="badge badge-warning badge-xs ml-1">${match.item.archiveReason || 'archived'}</span>`
-        : '';
-      selectedDisplay.innerHTML = `
-        <img src="/file/nobg/${match.item.fileName}" alt="" class="size-12 rounded object-cover border border-base-300 shrink-0" />
-        <div class="min-w-0">
-          <div class="text-sm font-medium truncate">${match.item.name}${archivedBadge}</div>
-          <div class="text-xs text-base-content/60 truncate">
-            ${match.item.brand || 'Unknown brand'} · ${match.item.category} · ${pct}% match
+        const pct = Math.round(match.score * 100);
+        const archivedBadge = match.item.archived
+          ? `<span class="badge badge-warning badge-xs ml-1">${match.item.archiveReason || 'archived'}</span>`
+          : '';
+        selectedDisplay.innerHTML = `
+          <img src="/file/nobg/${match.item.fileName}" alt="" class="size-10 rounded object-cover border border-base-300 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-medium truncate">${match.item.name}${archivedBadge}</div>
+            <div class="text-xs text-base-content/60 truncate">
+              ${match.item.brand || 'Unknown brand'} · ${match.item.category} · ${pct}% match
+            </div>
           </div>
-        </div>
-      `;
-    }
-
-    checkbox.addEventListener('change', () => updateSelected(selectedMatch));
-
-    infoWrap.appendChild(slotBadge);
-    infoWrap.appendChild(selectedDisplay);
-    topHtml.appendChild(checkbox);
-    topHtml.appendChild(cropImg);
-    topHtml.appendChild(infoWrap);
-    topHtml.appendChild(hiddenCat);
-    topHtml.appendChild(hiddenId);
-    row.appendChild(topHtml);
-
-    if (slot.candidates.length > 1) {
-      const altsWrap = document.createElement('div');
-      altsWrap.className = 'flex items-center gap-2 pl-8 overflow-x-auto';
-      const altsLabel = document.createElement('span');
-      altsLabel.className = 'text-xs text-base-content/50 shrink-0';
-      altsLabel.textContent = 'Alternatives:';
-      altsWrap.appendChild(altsLabel);
-
-      for (const cand of slot.candidates) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className =
-          'btn btn-ghost btn-xs p-0.5 h-auto min-h-0 border border-base-300 rounded tooltip';
-        btn.title = `${cand.item.name} (${Math.round(cand.score * 100)}%)`;
-        btn.innerHTML = `<img src="/file/nobg/${cand.item.fileName}" alt="${cand.item.name}" class="size-10 rounded object-cover" />`;
-        btn.addEventListener('click', () => {
-          checkbox.checked = true;
-          updateSelected(cand);
-        });
-        altsWrap.appendChild(btn);
+        `;
       }
-      row.appendChild(altsWrap);
+
+      checkbox.addEventListener('change', () => updateSelected(selectedMatch));
+
+      infoWrap.appendChild(slotBadge);
+      infoWrap.appendChild(selectedDisplay);
+      topRow.appendChild(checkbox);
+      topRow.appendChild(cropImg);
+      topRow.appendChild(infoWrap);
+      topRow.appendChild(hiddenCat);
+      topRow.appendChild(hiddenId);
+      row.appendChild(topRow);
+
+      if (slot.candidates.length > 1) {
+        const altsWrap = document.createElement('div');
+        altsWrap.className = 'flex items-center gap-2 pl-8 overflow-x-auto';
+        const altsLabel = document.createElement('span');
+        altsLabel.className = 'text-xs text-base-content/50 shrink-0';
+        altsLabel.textContent = 'Swap:';
+        altsWrap.appendChild(altsLabel);
+
+        for (const cand of slot.candidates) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'btn btn-ghost btn-xs p-0.5 h-auto min-h-0 border border-base-300 rounded';
+          btn.title = `${cand.item.name} (${Math.round(cand.score * 100)}%)`;
+          btn.innerHTML = `<img src="/file/nobg/${cand.item.fileName}" alt="${cand.item.name}" class="size-9 rounded object-cover" />`;
+          btn.addEventListener('click', () => {
+            checkbox.checked = true;
+            updateSelected(cand);
+          });
+          altsWrap.appendChild(btn);
+        }
+        row.appendChild(altsWrap);
+      }
+
+      updateSelected(selectedMatch);
+      matchesList.appendChild(row);
     }
 
-    updateSelected(selectedMatch);
-    matchesList.appendChild(row);
+    resultsForm.action = `/outfits/${outfitId}/add-garments`;
+    resultsForm.classList.remove('hidden');
   }
 
-  outfitForm.classList.remove('hidden');
-}
+  async function runScan() {
+    scanBtn.disabled = true;
+    resultsForm.classList.add('hidden');
+    progressEl.classList.remove('hidden');
+    progressEl.removeAttribute('value');
+    statusEl.textContent = 'Loading wardrobe index...';
 
-async function analyzeSelfie() {
-  if (!currentSelfieFile) return;
+    try {
+      const [wardrobeRes, cachedEmbeddings] = await Promise.all([
+        fetch('/outfits/wardrobe-index'),
+        loadAllEmbeddings(),
+      ]);
+      if (!wardrobeRes.ok) {
+        throw new Error(`Failed to fetch wardrobe index (HTTP ${wardrobeRes.status})`);
+      }
+      const { items: wardrobeItems } = await wardrobeRes.json();
 
-  analyzeBtn.disabled = true;
-  matchProgress.classList.remove('hidden');
-  matchProgress.removeAttribute('value');
+      const missing = wardrobeItems.filter((item) => {
+        const cached = cachedEmbeddings.get(item.id);
+        return !cached || cached.fileName !== item.fileName;
+      });
 
-  try {
-    if (getMissingItems().length > 0) {
-      matchStatusEl.textContent = 'Indexing uncached wardrobe items first...';
-      await runIndexing();
-    }
+      const extractor = await getEmbPipeline(statusEl, progressEl);
 
-    matchStatusEl.textContent = 'Loading clothing segmentation model...';
-    const segmenter = await getSegPipeline(matchStatusEl, matchProgress);
-    const extractor = await getEmbPipeline(matchStatusEl, matchProgress);
-
-    matchProgress.removeAttribute('value');
-    matchStatusEl.textContent = 'Detecting garments in selfie...';
-    const selfieCanvas = await resizeSelfieToCanvas(currentSelfieFile, 768);
-    const selfieRaw = await RawImage.fromCanvas(selfieCanvas);
-    const segments = await segmenter(selfieRaw);
-
-    // Merge Left-shoe and Right-shoe into one Shoes mask
-    const mergedSegments = [];
-    let shoeMask = null;
-    let shoeW = 0;
-    let shoeH = 0;
-
-    for (const seg of segments) {
-      if (seg.label === 'Left-shoe' || seg.label === 'Right-shoe') {
-        const data = seg.mask.data;
-        if (!shoeMask) {
-          shoeMask = new Uint8Array(data.length);
-          shoeW = seg.mask.width;
-          shoeH = seg.mask.height;
+      if (missing.length > 0) {
+        progressEl.max = missing.length;
+        progressEl.value = 0;
+        for (let i = 0; i < missing.length; i++) {
+          const item = missing[i];
+          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
+          try {
+            let dataUrl;
+            try {
+              dataUrl = await loadImageAsDataUrl(`/file/nobg/${item.fileName}`);
+            } catch {
+              dataUrl = await loadImageAsDataUrl(`/file/${item.fileName}`);
+            }
+            const rawImg = await RawImage.fromURL(dataUrl);
+            const vec = await embedRawImage(extractor, rawImg);
+            cachedEmbeddings.set(item.id, {
+              id: item.id,
+              fileName: item.fileName,
+              vector: vec,
+            });
+            await saveEmbedding(item.id, item.fileName, vec);
+          } catch (err) {
+            console.warn(`Failed to index garment ${item.id}:`, err);
+          }
+          progressEl.value = i + 1;
         }
-        for (let i = 0; i < data.length; i++) {
-          if (data[i] > 0) shoeMask[i] = 255;
+      }
+
+      progressEl.removeAttribute('value');
+      statusEl.textContent = 'Loading clothing segmentation model...';
+      const segmenter = await getSegPipeline(statusEl, progressEl);
+
+      progressEl.removeAttribute('value');
+      statusEl.textContent = 'Scanning selfie for garments...';
+      const selfieCanvas = await urlToResizedCanvas(`/file/${selfieFileName}`, 768);
+      const selfieRaw = await RawImage.fromCanvas(selfieCanvas);
+      const segments = await segmenter(selfieRaw);
+
+      const mergedSegments = [];
+      let shoeMask = null;
+      let shoeW = 0;
+      let shoeH = 0;
+
+      for (const seg of segments) {
+        if (seg.label === 'Left-shoe' || seg.label === 'Right-shoe') {
+          const data = seg.mask.data;
+          if (!shoeMask) {
+            shoeMask = new Uint8Array(data.length);
+            shoeW = seg.mask.width;
+            shoeH = seg.mask.height;
+          }
+          for (let i = 0; i < data.length; i++) {
+            if (data[i] > 0) shoeMask[i] = 255;
+          }
+        } else if (SLOT_CATEGORY_MAP[seg.label]) {
+          mergedSegments.push({
+            label: seg.label,
+            maskData: seg.mask.data,
+            width: seg.mask.width,
+            height: seg.mask.height,
+          });
         }
-      } else if (SLOT_CATEGORY_MAP[seg.label]) {
+      }
+
+      if (shoeMask) {
         mergedSegments.push({
-          label: seg.label,
-          maskData: seg.mask.data,
-          width: seg.mask.width,
-          height: seg.mask.height,
+          label: 'Shoes',
+          maskData: shoeMask,
+          width: shoeW,
+          height: shoeH,
         });
       }
-    }
 
-    if (shoeMask) {
-      mergedSegments.push({
-        label: 'Shoes',
-        maskData: shoeMask,
-        width: shoeW,
-        height: shoeH,
-      });
-    }
+      const newSlots = [];
+      for (const seg of mergedSegments) {
+        const cropCanvas = extractMaskedCrop(
+          selfieCanvas,
+          seg.maskData,
+          seg.width,
+          seg.height,
+        );
+        if (!cropCanvas) continue;
 
-    const includeArchived = includeArchivedEl.checked;
-    const results = [];
+        statusEl.textContent = `Matching ${seg.label}...`;
+        const cropDataUrl = cropCanvas.toDataURL('image/png');
+        const cropRaw = await RawImage.fromCanvas(cropCanvas);
+        const cropVec = await embedRawImage(extractor, cropRaw);
 
-    for (const seg of mergedSegments) {
-      const cropCanvas = extractMaskedCrop(
-        selfieCanvas,
-        seg.maskData,
-        seg.width,
-        seg.height,
-      );
-      if (!cropCanvas) continue;
+        const allowedCats = SLOT_CATEGORY_MAP[seg.label] || [];
+        const scored = [];
 
-      matchStatusEl.textContent = `Matching ${seg.label}...`;
-      const cropDataUrl = cropCanvas.toDataURL('image/png');
-      const cropRaw = await RawImage.fromCanvas(cropCanvas);
-      const cropVec = await embedRawImage(extractor, cropRaw);
-
-      const allowedCats = SLOT_CATEGORY_MAP[seg.label] || [];
-      const scored = [];
-
-      for (const item of wardrobeItems) {
-        if (!includeArchived && item.archived) continue;
-        if (allowedCats.length > 0 && !allowedCats.includes(item.category)) {
-          continue;
+        for (const item of wardrobeItems) {
+          if (allowedCats.length > 0 && !allowedCats.includes(item.category)) {
+            continue;
+          }
+          const emb = cachedEmbeddings.get(item.id);
+          if (!emb) continue;
+          scored.push({
+            item,
+            score: cosineSimilarity(cropVec, emb.vector),
+          });
         }
-        const emb = cachedEmbeddings.get(item.id);
-        if (!emb) continue;
-        scored.push({
-          item,
-          score: cosineSimilarity(cropVec, emb.vector),
+
+        scored.sort((a, b) => b.score - a.score);
+        if (scored.length === 0) continue;
+
+        // If the top match is already in this outfit, skip this slot
+        if (existingSet.has(scored[0].item.id)) continue;
+
+        const nonExisting = scored.filter((c) => !existingSet.has(c.item.id));
+        if (nonExisting.length === 0) continue;
+
+        newSlots.push({
+          label: seg.label,
+          cropDataUrl,
+          candidates: nonExisting.slice(0, 5),
         });
       }
 
-      scored.sort((a, b) => b.score - a.score);
-      results.push({
-        label: seg.label,
-        cropDataUrl,
-        candidates: scored.slice(0, 5),
-      });
+      progressEl.classList.add('hidden');
+      if (newSlots.length > 0) {
+        statusEl.textContent = '';
+        renderNewMatches(newSlots);
+      } else {
+        statusEl.textContent = 'No additional garments found in this selfie.';
+      }
+    } catch (err) {
+      console.error('Selfie scan failed:', err);
+      progressEl.classList.add('hidden');
+      statusEl.textContent = `Scan error: ${err.message || err}`;
+    } finally {
+      scanBtn.disabled = false;
     }
+  }
 
-    renderMatches(results);
-    matchStatusEl.textContent = `Done! Found ${results.length} garment slot(s).`;
-  } catch (err) {
-    console.error('Selfie match failed:', err);
-    matchStatusEl.textContent = `Error: ${err.message || err}`;
-  } finally {
-    matchProgress.classList.add('hidden');
-    analyzeBtn.disabled = false;
+  scanBtn.addEventListener('click', runScan);
+  if (autoStart) {
+    runScan();
   }
 }
-
-// --- Init & Event Listeners ---
-indexBtn.addEventListener('click', runIndexing);
-clearIndexBtn.addEventListener('click', async () => {
-  await clearAllEmbeddings();
-  cachedEmbeddings = new Map();
-  updateIndexUI();
-});
-
-selfieInput.addEventListener('change', () => {
-  const file = selfieInput.files?.[0];
-  if (!file) return;
-  currentSelfieFile = file;
-  selfiePreview.src = URL.createObjectURL(file);
-  selfiePreviewWrap.classList.remove('hidden');
-  outfitForm.classList.add('hidden');
-  matchStatusEl.textContent = '';
-});
-
-analyzeBtn.addEventListener('click', analyzeSelfie);
-
-loadAllEmbeddings()
-  .then((map) => {
-    cachedEmbeddings = map;
-    updateIndexUI();
-  })
-  .catch((err) => {
-    console.error('Failed to load IndexedDB cache:', err);
-    indexStatusEl.textContent = 'IndexedDB unavailable in this browser.';
-  });

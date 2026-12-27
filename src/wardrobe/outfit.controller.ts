@@ -260,27 +260,24 @@ export class OutfitController {
     });
   }
 
-  @Get('selfie-match')
-  @Render('outfits/selfie-match')
-  async selfieMatch(@Req() req: FastifyRequest) {
+  @Get('wardrobe-index')
+  async wardrobeIndex(@Req() req: FastifyRequest) {
     const garments = await this.garmentService.findAll(this.userId(req), {
       archived: 'true',
     });
-    const wardrobeItems = garments
-      .filter((g) => g.photo?.fileName)
-      .map((g) => ({
-        id: g.id,
-        name: g.name || g.brand || `Garment #${g.id}`,
-        brand: g.brand || null,
-        category: g.category || 'other',
-        color: g.color || null,
-        archived: Boolean(g.archived),
-        archiveReason: g.archiveReason || null,
-        fileName: g.photo!.fileName,
-      }));
     return {
-      wardrobeJson: JSON.stringify(wardrobeItems),
-      totalWithPhotos: wardrobeItems.length,
+      items: garments
+        .filter((g) => g.photo?.fileName)
+        .map((g) => ({
+          id: g.id,
+          name: g.name || g.brand || `Garment #${g.id}`,
+          brand: g.brand || null,
+          category: g.category || 'other',
+          color: g.color || null,
+          archived: Boolean(g.archived),
+          archiveReason: g.archiveReason || null,
+          fileName: g.photo!.fileName,
+        })),
     };
   }
 
@@ -374,6 +371,44 @@ export class OutfitController {
       const week = body.returnToWeek ?? body.scheduleDate;
       return reply.redirect(week ? `/calendar?week=${week}` : '/calendar', 302);
     }
+    return reply.redirect(`/outfits/${id}`, 302);
+  }
+
+  @Post(':id/add-garments')
+  async addGarments(
+    @Param('id', ParseIntPipe) id: number,
+    @Body()
+    body: {
+      category?: string | string[];
+      garmentId?: string | string[];
+    },
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const userId = this.userId(req);
+    const outfit = await this.outfitService.findOne(id, userId);
+    const existingSlots =
+      outfit.slots && outfit.slots.length > 0
+        ? [...outfit.slots]
+        : outfit.garments
+            .getItems()
+            .map((g) => ({ category: g.category, garmentId: g.id }));
+    const existingIds = new Set(
+      existingSlots
+        .map((s) => s.garmentId)
+        .filter((gid): gid is number => gid !== null),
+    );
+    const incomingSlots = this.outfitService.parseSlotsFromBody(
+      body.category,
+      body.garmentId,
+    );
+    for (const slot of incomingSlots) {
+      if (slot.garmentId !== null && !existingIds.has(slot.garmentId)) {
+        existingSlots.push(slot);
+        existingIds.add(slot.garmentId);
+      }
+    }
+    await this.outfitService.update(id, { slots: existingSlots }, userId);
     return reply.redirect(`/outfits/${id}`, 302);
   }
 

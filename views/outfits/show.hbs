@@ -80,6 +80,25 @@
       </button>
     </div>
   </figure>
+
+  <div id="selfie-match-panel" class="max-w-sm mx-auto mb-6">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <button id="selfie-scan-btn" type="button" class="btn btn-outline btn-xs">
+        Scan Selfie for Garments
+      </button>
+      <span id="selfie-scan-status" class="text-xs text-base-content/70 text-right"></span>
+    </div>
+    <progress id="selfie-scan-progress" class="progress progress-primary w-full hidden mb-2" value="0" max="100"></progress>
+    <form id="selfie-scan-results" method="POST" class="hidden card bg-base-200/70 border border-base-300 shadow-sm">
+      <div class="card-body p-3 gap-2">
+        <h3 id="selfie-scan-summary" class="font-semibold text-sm"></h3>
+        <div id="selfie-scan-list" class="flex flex-col divide-y divide-base-300"></div>
+        <button type="submit" class="btn btn-primary btn-sm w-full mt-1">
+          Add Selected to Outfit
+        </button>
+      </div>
+    </form>
+  </div>
   {{else}}
   <div class="mb-6 flex justify-center">
     <button
@@ -127,6 +146,16 @@
     wireUpPhotoInput();
     {{#if outfit.selfie}}
     wireUpEditMaskBtn('{{outfit.selfie.fileName}}', {{outfit.id}}, '/outfits/{{outfit.id}}/selfie/nobg');
+
+    import('/js/selfie-match.js').then(({ initOutfitSelfieScan }) => {
+      const params = new URLSearchParams(window.location.search);
+      initOutfitSelfieScan({
+        outfitId: {{outfit.id}},
+        selfieFileName: '{{outfit.selfie.fileName}}',
+        existingGarmentIds: [{{#each garments}}{{this.id}}{{#unless @last}},{{/unless}}{{/each}}],
+        autoStart: params.get('selfieSaved') === '1',
+      });
+    });
     {{/if}}
 
     document.querySelectorAll('[data-selfie-photo-trigger], #addSelfieBtn').forEach((el) => {
