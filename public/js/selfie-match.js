@@ -453,12 +453,14 @@ async function runBulkIndexWithModal({
   const modalStatus = document.getElementById('selfieIndexStatus') || statusEl;
   const modalProgress = document.getElementById('selfieIndexProgress') || progressEl;
   const stopBtn = document.getElementById('selfieIndexStopBtn');
+  const closeBtn = document.getElementById('selfieIndexCloseBtn');
 
   let stopped = false;
   const onStop = () => {
     stopped = true;
     if (stopBtn) stopBtn.disabled = true;
-    modalStatus.textContent = 'Stopping after current item...';
+    if (closeBtn) closeBtn.disabled = true;
+    modalStatus.textContent = 'Cancelling...';
   };
   const onCancel = (e) => {
     e.preventDefault();
@@ -468,6 +470,10 @@ async function runBulkIndexWithModal({
   if (stopBtn) {
     stopBtn.disabled = false;
     stopBtn.addEventListener('click', onStop);
+  }
+  if (closeBtn) {
+    closeBtn.disabled = false;
+    closeBtn.addEventListener('click', onStop);
   }
   dialog?.addEventListener('cancel', onCancel);
   if (dialog && !dialog.open) dialog.showModal();
@@ -486,7 +492,7 @@ async function runBulkIndexWithModal({
     modalStatus.textContent = 'Loading FashionSigLIP vision model...';
     const extractor = await getEmbPipeline(modalStatus, modalProgress);
     if (stopped) {
-      statusEl.textContent = `Indexing paused (${missing.length} remaining). Click Scan to resume.`;
+      statusEl.textContent = `Scan cancelled (${missing.length} items left to index).`;
       return false;
     }
 
@@ -496,7 +502,7 @@ async function runBulkIndexWithModal({
     for (let i = 0; i < missing.length; i++) {
       if (stopped) {
         const left = missing.length - i;
-        statusEl.textContent = `Indexing paused (${left} remaining). Click Scan to resume.`;
+        statusEl.textContent = `Scan cancelled (${left} items left to index).`;
         return false;
       }
       const item = missing[i];
@@ -513,6 +519,7 @@ async function runBulkIndexWithModal({
   } finally {
     document.removeEventListener('visibilitychange', onVisChange);
     stopBtn?.removeEventListener('click', onStop);
+    closeBtn?.removeEventListener('click', onStop);
     dialog?.removeEventListener('cancel', onCancel);
     if (wakeLock) {
       wakeLock.release().catch(() => {});
