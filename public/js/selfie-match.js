@@ -571,15 +571,22 @@ export function initOutfitSelfieScan({
 
   const existingSet = new Set(existingGarmentIds.map(Number));
 
-  function renderNewMatches(newSlots) {
+  function renderNewMatches(slots) {
     matchesList.innerHTML = '';
-    summaryTitle.textContent = `Found ${newSlots.length} additional item${newSlots.length === 1 ? '' : 's'} in this selfie`;
+    const newCount = slots.filter(
+      (s) => s.candidates[0] && !existingSet.has(s.candidates[0].item.id),
+    ).length;
+    summaryTitle.textContent =
+      newCount > 0
+        ? `Found ${newCount} additional item${newCount === 1 ? '' : 's'} in this selfie`
+        : `Detected ${slots.length} item${slots.length === 1 ? '' : 's'} (already in outfit)`;
 
-    for (const slot of newSlots) {
+    for (const slot of slots) {
       const row = document.createElement('div');
       row.className = 'py-3 flex flex-col gap-2';
 
       let selectedMatch = slot.candidates[0];
+      const isExisting = (m) => Boolean(m && existingSet.has(m.item.id));
 
       const topRow = document.createElement('div');
       topRow.className = 'flex items-center gap-3';
@@ -587,7 +594,7 @@ export function initOutfitSelfieScan({
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'checkbox checkbox-primary checkbox-sm';
-      checkbox.checked = true;
+      checkbox.checked = !isExisting(selectedMatch);
 
       const cropImg = document.createElement('img');
       cropImg.src = slot.cropDataUrl;
@@ -625,13 +632,16 @@ export function initOutfitSelfieScan({
         }
 
         const pct = Math.round(match.score * 100);
+        const inOutfitBadge = existingSet.has(match.item.id)
+          ? '<span class="badge badge-success badge-xs ml-1">In outfit</span>'
+          : '';
         const archivedBadge = match.item.archived
           ? `<span class="badge badge-warning badge-xs ml-1">${match.item.archiveReason || 'archived'}</span>`
           : '';
         selectedDisplay.innerHTML = `
           <img src="/file/nobg/${match.item.fileName}" alt="" class="size-10 rounded object-cover border border-base-300 shrink-0" />
           <div class="min-w-0">
-            <div class="text-sm font-medium truncate">${match.item.name}${archivedBadge}</div>
+            <div class="text-sm font-medium truncate">${match.item.name}${inOutfitBadge}${archivedBadge}</div>
             <div class="text-xs text-base-content/60 truncate">
               ${match.item.brand || 'Unknown brand'} · ${match.item.category} · ${pct}% match
             </div>
@@ -666,7 +676,7 @@ export function initOutfitSelfieScan({
           btn.title = `${cand.item.name} (${Math.round(cand.score * 100)}%)`;
           btn.innerHTML = `<img src="/file/nobg/${cand.item.fileName}" alt="${cand.item.name}" class="size-9 rounded object-cover" />`;
           btn.addEventListener('click', () => {
-            checkbox.checked = true;
+            checkbox.checked = !isExisting(cand);
             updateSelected(cand);
           });
           altsWrap.appendChild(btn);
@@ -819,29 +829,32 @@ export function initOutfitSelfieScan({
           const visMasked = cosineSimilarity(cropVec, emb.vector);
           const visBbox = cosineSimilarity(bboxVec, emb.vector);
           const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
+          const inOutfitBoost = existingSet.has(item.id) ? 0.08 : 0;
           scored.push({
             item,
             score:
               0.55 * visMasked +
               0.35 * visBbox +
               0.1 * colSim -
-              (item.archived ? 0.03 : 0),
+              (item.archived ? 0.03 : 0) +
+              inOutfitBoost,
           });
         }
 
         scored.sort((a, b) => b.score - a.score);
         if (scored.length === 0) continue;
 
-        // If the top match is already in this outfit, skip this slot
-        if (existingSet.has(scored[0].item.id)) continue;
-
-        const nonExisting = scored.filter((c) => !existingSet.has(c.item.id));
-        if (nonExisting.length === 0) continue;
+        // Include top 5 plus any existing outfit garments in this category even if outside Top 5
+        const top5 = scored.slice(0, 5);
+        const top5Ids = new Set(top5.map((c) => c.item.id));
+        const extraExisting = scored.filter(
+          (c) => existingSet.has(c.item.id) && !top5Ids.has(c.item.id),
+        );
 
         newSlots.push({
           label: seg.label,
           cropDataUrl,
-          candidates: nonExisting.slice(0, 5),
+          candidates: [...top5, ...extraExisting],
         });
       }
 
