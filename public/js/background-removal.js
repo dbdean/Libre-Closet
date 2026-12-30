@@ -261,7 +261,8 @@ export const wireUpPhotoInput = async () => {
     const runId = ++activeUploadRunId;
     const dialog = document.getElementById('maskEditorDialog');
     const section = document.getElementById('maskEditorSection');
-    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    const wasSectionHidden = Boolean(section?.classList.contains('hidden'));
+    if (wasSectionHidden) section.classList.remove('hidden');
     if (dialog && !dialog.open) dialog.showModal();
     if (bgStatus) bgStatus.classList.remove('hidden');
     if (bgStatusText) {
@@ -273,6 +274,7 @@ export const wireUpPhotoInput = async () => {
     const squareBlob = await squarePadBlob(file);
     if (runId !== activeUploadRunId || (dialog && !dialog.open)) {
       if (bgStatus) bgStatus.classList.add('hidden');
+      if (wasSectionHidden && section) section.classList.add('hidden');
       return;
     }
 
@@ -367,6 +369,7 @@ export const wireUpPhotoInput = async () => {
         photoInput.value = '';
         nobgInput.value = '';
         pendingCropParam = null;
+        if (wasSectionHidden && section) section.classList.add('hidden');
         return;
       }
 
@@ -380,11 +383,14 @@ export const wireUpPhotoInput = async () => {
       }
 
       if (photoForm?.dataset.localSelfie === 'true') {
+        const cropParam = pendingCropParam;
+        pendingCropParam = null;
         photoForm.dispatchEvent(
           new CustomEvent('local-selfie-submit', {
             detail: {
               photoFile: photoInput.files?.[0] || null,
               nobgFile: nobgInput.files?.[0] || null,
+              cropParam,
             },
           }),
         );
