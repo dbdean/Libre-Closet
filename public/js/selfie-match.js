@@ -751,6 +751,7 @@ export function initOutfitSelfieScan({
       });
 
       if (missing.length > 0) {
+        progressEl.classList.add('hidden');
         const completed = await runBulkIndexWithModal({
           missing,
           cachedEmbeddings,
@@ -758,9 +759,10 @@ export function initOutfitSelfieScan({
           progressEl,
         });
         if (!completed) {
-          progressEl.classList.add('hidden');
           return;
         }
+        progressEl.classList.remove('hidden');
+        progressEl.removeAttribute('value');
       }
 
       const extractor = await getEmbPipeline(statusEl, progressEl);
@@ -1068,6 +1070,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
       });
 
       if (missing.length > 0) {
+        progressEl.classList.add('hidden');
         const completed = await runBulkIndexWithModal({
           missing,
           cachedEmbeddings,
@@ -1075,9 +1078,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
           progressEl,
         });
         if (!completed) {
-          progressEl.classList.add('hidden');
           return;
         }
+        progressEl.classList.remove('hidden');
+        progressEl.removeAttribute('value');
       }
 
       const extractor = await getEmbPipeline(statusEl, progressEl);
