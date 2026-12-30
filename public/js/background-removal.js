@@ -388,6 +388,13 @@ export const wireUpPhotoInput = async () => {
             },
           }),
         );
+      } else if (photoForm) {
+        if (submitBtn) submitBtn.disabled = false;
+        if (typeof photoForm.requestSubmit === 'function') {
+          photoForm.requestSubmit();
+        } else if (submitBtn) {
+          submitBtn.click();
+        }
       } else if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.click();
