@@ -16,6 +16,7 @@ const EMB_MODEL = 'Marqo/marqo-fashionSigLIP';
 const DB_NAME = 'libre-closet-selfie-match-v2';
 const STORE_NAME = 'embeddings_v3';
 const MODEL_CACHE_STORE = 'models';
+const CONFIRMED_STORE = 'confirmed_v1';
 
 // Map SegFormer ATR clothing labels to Libre-Closet garment categories
 const SLOT_CATEGORY_MAP = {
@@ -37,13 +38,16 @@ let embPipelinePromise = null;
 // --- IndexedDB Helpers ---
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 3);
+    const req = indexedDB.open(DB_NAME, 4);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE_NAME)) {
         req.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
       if (!req.result.objectStoreNames.contains(MODEL_CACHE_STORE)) {
         req.result.createObjectStore(MODEL_CACHE_STORE, { keyPath: 'key' });
+      }
+      if (!req.result.objectStoreNames.contains(CONFIRMED_STORE)) {
+        req.result.createObjectStore(CONFIRMED_STORE, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -133,6 +137,90 @@ async function saveEmbedding(id, fileName, vector, hist) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+async function loadConfirmedSamples() {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(CONFIRMED_STORE, 'readonly');
+      const req = tx.objectStore(CONFIRMED_STORE).getAll();
+      req.onsuccess = () => {
+        const map = new Map();
+        for (const row of req.result || []) {
+          map.set(
+            row.id,
+            (row.samples || []).map((s) => ({
+              vector: new Float32Array(s.vector),
+              hist: s.hist ? new Float32Array(s.hist) : null,
+            })),
+          );
+        }
+        resolve(map);
+      };
+      req.onerror = () => resolve(new Map());
+    });
+  } catch {
+    return new Map();
+  }
+}
+
+async function saveConfirmedSample(id, vector, hist) {
+  try {
+    const db = await openDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(CONFIRMED_STORE, 'readwrite');
+      const store = tx.objectStore(CONFIRMED_STORE);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const existing = getReq.result?.samples || [];
+        const next = [
+          ...existing,
+          { vector: Array.from(vector), hist: hist ? Array.from(hist) : null },
+        ].slice(-5);
+        store.put({ id, samples: next });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (err) {
+    console.warn('Failed to save confirmed sample:', err);
+  }
+}
+
+function scoreItemWithConfirmed(
+  item,
+  cropVec,
+  bboxVec,
+  cropHist,
+  emb,
+  confirmedSamples,
+  inOutfitBoost = 0,
+) {
+  const visMasked = cosineSimilarity(cropVec, emb.vector);
+  const visBbox = cosineSimilarity(bboxVec, emb.vector);
+  const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
+  let best =
+    0.55 * visMasked +
+    0.35 * visBbox +
+    0.1 * colSim -
+    (item.archived ? 0.03 : 0) +
+    inOutfitBoost;
+
+  const samples = confirmedSamples?.get(item.id);
+  if (samples && samples.length > 0) {
+    for (const s of samples) {
+      const sVis = cosineSimilarity(cropVec, s.vector);
+      const sCol = s.hist ? cosineSimilarity(cropHist, s.hist) : 0;
+      const sScore =
+        0.85 * sVis +
+        0.15 * sCol -
+        (item.archived ? 0.03 : 0) +
+        inOutfitBoost;
+      if (sScore > best) best = sScore;
+    }
+  }
+  return best;
 }
 
 async function hasCachedEmbedding(id, fileName) {
@@ -629,10 +717,28 @@ export function initOutfitSelfieScan({
       hiddenId.type = 'hidden';
       hiddenId.name = 'garmentId';
 
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-outline btn-success btn-xs shrink-0 hidden';
+      confirmBtn.textContent = 'Confirm';
+      confirmBtn.addEventListener('click', async () => {
+        if (!selectedMatch || !slot.cropVec) return;
+        confirmBtn.disabled = true;
+        await saveConfirmedSample(
+          selectedMatch.item.id,
+          slot.cropVec,
+          slot.cropHist,
+        );
+        confirmBtn.textContent = 'Confirmed';
+      });
+
       function updateSelected(match) {
         selectedMatch = match;
         const alreadyInOutfit = isExisting(match);
         checkbox.classList.toggle('hidden', alreadyInOutfit);
+        confirmBtn.classList.toggle('hidden', !alreadyInOutfit);
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm';
         if (alreadyInOutfit) checkbox.checked = false;
 
         if (match && !alreadyInOutfit && checkbox.checked) {
@@ -665,12 +771,17 @@ export function initOutfitSelfieScan({
       }
 
       checkbox.addEventListener('change', () => updateSelected(selectedMatch));
+      slot._getConfirmedToSave = () =>
+        !isExisting(selectedMatch) && checkbox.checked
+          ? selectedMatch?.item.id
+          : null;
 
       infoWrap.appendChild(slotBadge);
       infoWrap.appendChild(selectedDisplay);
       topRow.appendChild(checkbox);
       topRow.appendChild(cropImg);
       topRow.appendChild(infoWrap);
+      topRow.appendChild(confirmBtn);
       topRow.appendChild(hiddenCat);
       topRow.appendChild(hiddenId);
       row.appendChild(topRow);
@@ -704,6 +815,19 @@ export function initOutfitSelfieScan({
     }
 
     resultsForm.action = `/outfits/${outfitId}/add-garments`;
+    resultsForm.onsubmit = async (e) => {
+      e.preventDefault();
+      for (const slot of slots) {
+        if (slot._getConfirmedToSave) {
+          const idToSave = slot._getConfirmedToSave();
+          if (idToSave && slot.cropVec) {
+            await saveConfirmedSample(idToSave, slot.cropVec, slot.cropHist);
+          }
+        }
+      }
+      resultsForm.onsubmit = null;
+      resultsForm.submit();
+    };
     resultsForm.classList.remove('hidden');
     syncSubmitButton();
   }
@@ -716,9 +840,10 @@ export function initOutfitSelfieScan({
     statusEl.textContent = 'Loading wardrobe index...';
 
     try {
-      const [wardrobeRes, cachedEmbeddings] = await Promise.all([
+      const [wardrobeRes, cachedEmbeddings, confirmedSamples] = await Promise.all([
         fetch('/outfits/wardrobe-index'),
         loadAllEmbeddings(),
+        loadConfirmedSamples(),
       ]);
       if (!wardrobeRes.ok) {
         throw new Error(`Failed to fetch wardrobe index (HTTP ${wardrobeRes.status})`);
@@ -842,18 +967,18 @@ export function initOutfitSelfieScan({
           }
           const emb = cachedEmbeddings.get(item.id);
           if (!emb) continue;
-          const visMasked = cosineSimilarity(cropVec, emb.vector);
-          const visBbox = cosineSimilarity(bboxVec, emb.vector);
-          const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
           const inOutfitBoost = existingSet.has(item.id) ? 0.08 : 0;
           scored.push({
             item,
-            score:
-              0.55 * visMasked +
-              0.35 * visBbox +
-              0.1 * colSim -
-              (item.archived ? 0.03 : 0) +
+            score: scoreItemWithConfirmed(
+              item,
+              cropVec,
+              bboxVec,
+              cropHist,
+              emb,
+              confirmedSamples,
               inOutfitBoost,
+            ),
           });
         }
 
@@ -870,6 +995,8 @@ export function initOutfitSelfieScan({
         newSlots.push({
           label: seg.label,
           cropDataUrl,
+          cropVec,
+          cropHist,
           candidates: [...top5, ...extraExisting],
         });
       }
@@ -1045,9 +1172,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     statusEl.textContent = 'Loading wardrobe index...';
 
     try {
-      const [wardrobeRes, cachedEmbeddings] = await Promise.all([
+      const [wardrobeRes, cachedEmbeddings, confirmedSamples] = await Promise.all([
         fetch('/outfits/wardrobe-index'),
         loadAllEmbeddings(),
+        loadConfirmedSamples(),
       ]);
       if (!wardrobeRes.ok) {
         throw new Error(`Failed to fetch wardrobe index (HTTP ${wardrobeRes.status})`);
@@ -1145,16 +1273,16 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
           if (allowedCats.length > 0 && !allowedCats.includes(item.category)) continue;
           const emb = cachedEmbeddings.get(item.id);
           if (!emb) continue;
-          const visMasked = cosineSimilarity(cropVec, emb.vector);
-          const visBbox = cosineSimilarity(bboxVec, emb.vector);
-          const colSim = emb.hist ? cosineSimilarity(cropHist, emb.hist) : 0;
           scored.push({
             item,
-            score:
-              0.55 * visMasked +
-              0.35 * visBbox +
-              0.1 * colSim -
-              (item.archived ? 0.03 : 0),
+            score: scoreItemWithConfirmed(
+              item,
+              cropVec,
+              bboxVec,
+              cropHist,
+              emb,
+              confirmedSamples,
+            ),
           });
         }
 
