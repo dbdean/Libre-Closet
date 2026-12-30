@@ -135,6 +135,37 @@ async function saveEmbedding(id, fileName, vector, hist) {
   });
 }
 
+async function hasCachedEmbedding(id, fileName) {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => resolve(Boolean(req.result && req.result.fileName === fileName));
+      req.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+async function hasModelCached(modelId) {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(MODEL_CACHE_STORE, 'readonly');
+      const req = tx.objectStore(MODEL_CACHE_STORE).getAllKeys();
+      req.onsuccess = () => {
+        const keys = req.result || [];
+        resolve(keys.some((k) => typeof k === 'string' && k.includes(modelId) && k.endsWith('.onnx')));
+      };
+      req.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
 // --- Model Loaders ---
 function makeProgressCallback(statusEl, progressEl, label) {
   return (info) => {
@@ -381,6 +412,138 @@ function extractMaskedCrop(selfieCanvas, maskData, width, height, useMask = true
   return cropCanvas;
 }
 
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+      return await navigator.wakeLock.request('screen');
+    }
+  } catch (err) {
+    console.debug('WakeLock unavailable:', err);
+  }
+  return null;
+}
+
+async function embedAndSaveGarment(extractor, item) {
+  let canvas;
+  try {
+    canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
+  } catch {
+    canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
+  }
+  const rawImg = await RawImage.fromCanvas(canvas);
+  const vec = await embedRawImage(extractor, rawImg);
+  const hist = computeColorHistFromCanvas(canvas);
+  await saveEmbedding(item.id, item.fileName, vec, hist);
+  return { id: item.id, fileName: item.fileName, vector: vec, hist };
+}
+
+/**
+ * Bulk-index uncached garments inside #selfieIndexDialog with Wake Lock and Stop/Resume.
+ * Returns true if all items completed, false if the user stopped early.
+ */
+async function runBulkIndexWithModal({
+  missing,
+  cachedEmbeddings,
+  statusEl,
+  progressEl,
+}) {
+  if (missing.length === 0) return true;
+
+  const dialog = document.getElementById('selfieIndexDialog');
+  const modalStatus = document.getElementById('selfieIndexStatus') || statusEl;
+  const modalProgress = document.getElementById('selfieIndexProgress') || progressEl;
+  const stopBtn = document.getElementById('selfieIndexStopBtn');
+
+  let stopped = false;
+  const onStop = () => {
+    stopped = true;
+    if (stopBtn) stopBtn.disabled = true;
+    modalStatus.textContent = 'Stopping after current item...';
+  };
+  const onCancel = (e) => {
+    e.preventDefault();
+    onStop();
+  };
+
+  if (stopBtn) {
+    stopBtn.disabled = false;
+    stopBtn.addEventListener('click', onStop);
+  }
+  dialog?.addEventListener('cancel', onCancel);
+  if (dialog && !dialog.open) dialog.showModal();
+
+  let wakeLock = await acquireWakeLock();
+  const onVisChange = async () => {
+    if (!stopped && document.visibilityState === 'visible' && !wakeLock) {
+      wakeLock = await acquireWakeLock();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisChange);
+
+  try {
+    modalProgress.classList.remove('hidden');
+    modalProgress.removeAttribute('value');
+    modalStatus.textContent = 'Loading FashionSigLIP vision model...';
+    const extractor = await getEmbPipeline(modalStatus, modalProgress);
+    if (stopped) {
+      statusEl.textContent = `Indexing paused (${missing.length} remaining). Click Scan to resume.`;
+      return false;
+    }
+
+    modalProgress.max = missing.length;
+    modalProgress.value = 0;
+
+    for (let i = 0; i < missing.length; i++) {
+      if (stopped) {
+        const left = missing.length - i;
+        statusEl.textContent = `Indexing paused (${left} remaining). Click Scan to resume.`;
+        return false;
+      }
+      const item = missing[i];
+      modalStatus.textContent = `Indexing ${i + 1} / ${missing.length}: ${item.name}`;
+      try {
+        const rec = await embedAndSaveGarment(extractor, item);
+        cachedEmbeddings.set(item.id, rec);
+      } catch (err) {
+        console.warn(`Failed to index garment ${item.id}:`, err);
+      }
+      modalProgress.value = i + 1;
+    }
+    return true;
+  } finally {
+    document.removeEventListener('visibilitychange', onVisChange);
+    stopBtn?.removeEventListener('click', onStop);
+    dialog?.removeEventListener('cancel', onCancel);
+    if (wakeLock) {
+      wakeLock.release().catch(() => {});
+      wakeLock = null;
+    }
+    if (dialog?.open) dialog.close();
+  }
+}
+
+/**
+ * Incrementally index a single garment photo if the FashionSigLIP model is already cached.
+ */
+export async function indexSingleGarmentIfReady({ id, fileName }) {
+  if (!id || !fileName) return;
+  try {
+    if (await hasCachedEmbedding(id, fileName)) return;
+    if (!(await hasModelCached(EMB_MODEL))) return;
+    const noopStatus = { textContent: '' };
+    const noopProgress = {
+      classList: { remove() {}, add() {} },
+      removeAttribute() {},
+      max: 100,
+      value: 0,
+    };
+    const extractor = await getEmbPipeline(noopStatus, noopProgress);
+    await embedAndSaveGarment(extractor, { id, fileName });
+  } catch (err) {
+    console.debug('Incremental garment index skipped:', err);
+  }
+}
+
 /**
  * Initialize inline selfie-to-garment scanning on /outfits/:id.
  */
@@ -587,37 +750,20 @@ export function initOutfitSelfieScan({
         return !cached || cached.fileName !== item.fileName;
       });
 
-      const extractor = await getEmbPipeline(statusEl, progressEl);
-
       if (missing.length > 0) {
-        progressEl.max = missing.length;
-        progressEl.value = 0;
-        for (let i = 0; i < missing.length; i++) {
-          const item = missing[i];
-          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
-          try {
-            let canvas;
-            try {
-              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
-            } catch {
-              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
-            }
-            const rawImg = await RawImage.fromCanvas(canvas);
-            const vec = await embedRawImage(extractor, rawImg);
-            const hist = computeColorHistFromCanvas(canvas);
-            cachedEmbeddings.set(item.id, {
-              id: item.id,
-              fileName: item.fileName,
-              vector: vec,
-              hist,
-            });
-            await saveEmbedding(item.id, item.fileName, vec, hist);
-          } catch (err) {
-            console.warn(`Failed to index garment ${item.id}:`, err);
-          }
-          progressEl.value = i + 1;
+        const completed = await runBulkIndexWithModal({
+          missing,
+          cachedEmbeddings,
+          statusEl,
+          progressEl,
+        });
+        if (!completed) {
+          progressEl.classList.add('hidden');
+          return;
         }
       }
+
+      const extractor = await getEmbPipeline(statusEl, progressEl);
 
       const newSlots = [];
       for (const seg of mergedSegments) {
@@ -921,31 +1067,20 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
         return !cached || cached.fileName !== item.fileName;
       });
 
-      const extractor = await getEmbPipeline(statusEl, progressEl);
       if (missing.length > 0) {
-        progressEl.max = missing.length;
-        progressEl.value = 0;
-        for (let i = 0; i < missing.length; i++) {
-          const item = missing[i];
-          statusEl.textContent = `Indexing wardrobe ${i + 1} / ${missing.length}: ${item.name}`;
-          try {
-            let canvas;
-            try {
-              canvas = await loadImageAsCanvas(`/file/nobg/${item.fileName}`);
-            } catch {
-              canvas = await loadImageAsCanvas(`/file/${item.fileName}`);
-            }
-            const rawImg = await RawImage.fromCanvas(canvas);
-            const vec = await embedRawImage(extractor, rawImg);
-            const hist = computeColorHistFromCanvas(canvas);
-            cachedEmbeddings.set(item.id, { id: item.id, fileName: item.fileName, vector: vec, hist });
-            await saveEmbedding(item.id, item.fileName, vec, hist);
-          } catch (err) {
-            console.warn(`Failed to index garment ${item.id}:`, err);
-          }
-          progressEl.value = i + 1;
+        const completed = await runBulkIndexWithModal({
+          missing,
+          cachedEmbeddings,
+          statusEl,
+          progressEl,
+        });
+        if (!completed) {
+          progressEl.classList.add('hidden');
+          return;
         }
       }
+
+      const extractor = await getEmbPipeline(statusEl, progressEl);
 
       const existingSet = getExistingGarmentIds();
       const newSlots = [];

@@ -245,6 +245,12 @@
     wireUpPhotoInput();
     {{#if garment.photo}}
     wireUpEditMaskBtn('{{garment.photo.fileName}}', {{garment.id}});
+    import('/js/selfie-match.js').then(({ indexSingleGarmentIfReady }) => {
+      indexSingleGarmentIfReady({
+        id: {{garment.id}},
+        fileName: '{{garment.photo.fileName}}',
+      });
+    });
     {{/if}}
 
     document.querySelectorAll('[data-garment-photo-trigger]').forEach((el) => {
