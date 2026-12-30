@@ -62,7 +62,7 @@
 
   {{!-- Filter button + active filter pills row --}}
   <div class="flex flex-wrap items-center gap-2 mb-2">
-    <button type="button" _="on click call #filter-modal.showModal()"
+    <button type="button" id="open-filter-modal-btn" _="on click call #filter-modal.showModal()"
       class="btn btn-ghost btn-xs gap-1">
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
@@ -254,6 +254,8 @@
   (function () {
     const LIMIT = 12;
     const activeFilterKeys = {{{json activeFilterKeys}}} || {};
+    const initialAvailableFilters = {{{json initialAvailableFilters}}} || null;
+    let filterAbortController = null;
 
     function applyFilterBtnVisual(btn, state) {
       btn.dataset.filterState = state;
@@ -272,6 +274,71 @@
       } else {
         btn.classList.add('badge-outline');
         textEl?.classList.remove('line-through');
+      }
+    }
+
+    function applyAvailableFilters(data) {
+      if (!data) return;
+      const categorySet = new Set(data.categories || []);
+      const colorSet = new Set(data.colors || []);
+      const sizeSet = new Set(data.sizes || []);
+
+      document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
+        const state = btn.dataset.filterState || 'off';
+        const field = btn.dataset.filterField;
+        const val = btn.dataset.filterValue || '';
+        let available = state !== 'off';
+        if (!available) {
+          if (field === 'category') available = categorySet.has(val);
+          else if (field === 'color') {
+            available = val === '__none__' ? Boolean(data.hasNoColor) : colorSet.has(val);
+          } else if (field === 'size') {
+            available = val === '__none__' ? Boolean(data.hasNoSize) : sizeSet.has(val);
+          }
+        }
+        btn.dataset.filterUnavailable = available ? '0' : '1';
+        btn.classList.toggle('!hidden', !available);
+      });
+
+      document.querySelectorAll('[data-filter-group]').forEach((group) => {
+        const list = group.querySelector('[data-filter-list]');
+        list?._syncCollapsible?.();
+        const anyAvailable = Array.from(group.querySelectorAll('[data-filter-item]')).some(
+          (el) => el.dataset.filterUnavailable !== '1',
+        );
+        group.classList.toggle('hidden', !anyAvailable);
+      });
+    }
+
+    async function refreshAvailableFilters() {
+      filterAbortController?.abort();
+      filterAbortController = new AbortController();
+      const params = new URLSearchParams();
+      const keyword = document.querySelector('#search-form input[name="keyword"]')?.value?.trim();
+      if (keyword) params.set('keyword', keyword);
+      const ownerId = document.querySelector('#search-form input[name="ownerId"]')?.value;
+      if (ownerId) params.set('ownerId', ownerId);
+      if (document.querySelector("input[name='modal-archived']:checked")) {
+        params.set('archived', 'true');
+      }
+      document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
+        const state = btn.dataset.filterState || 'off';
+        if (state === 'off') return;
+        const val = btn.dataset.filterValue || '';
+        params.append(btn.dataset.filterField, state === 'exclude' ? `!${val}` : val);
+      });
+      try {
+        const res = await fetch(`/wardrobe/filters?${params.toString()}`, {
+          signal: filterAbortController.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        applyAvailableFilters(data);
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to refresh available filters:', err);
+        }
       }
     }
 
@@ -299,9 +366,22 @@
             });
           }
           applyFilterBtnVisual(btn, next);
+          refreshAvailableFilters();
         });
       }
     });
+
+    const archivedCheckbox = document.querySelector("input[name='modal-archived']");
+    if (archivedCheckbox && !archivedCheckbox.dataset.filterBound) {
+      archivedCheckbox.dataset.filterBound = '1';
+      archivedCheckbox.addEventListener('change', refreshAvailableFilters);
+    }
+
+    const openFilterBtn = document.getElementById('open-filter-modal-btn');
+    if (openFilterBtn && !openFilterBtn.dataset.filterBound) {
+      openFilterBtn.dataset.filterBound = '1';
+      openFilterBtn.addEventListener('click', refreshAvailableFilters);
+    }
 
     window.__resetModalFilters = function () {
       document.querySelectorAll('button[data-filter-field]').forEach((btn) => {
@@ -340,8 +420,19 @@
 
       let expanded = false;
       const sync = () => {
+        const available = items.filter((el) => el.dataset.filterUnavailable !== '1');
+        if (available.length <= LIMIT) {
+          available.forEach((el) => {
+            el.classList.remove('hidden');
+            list.appendChild(el);
+          });
+          toggleBtn.classList.add('hidden');
+          list.appendChild(toggleBtn);
+          return;
+        }
+        toggleBtn.classList.remove('hidden');
         if (expanded) {
-          items.forEach((el) => {
+          available.forEach((el) => {
             el.classList.remove('hidden');
             list.appendChild(el);
           });
@@ -349,13 +440,13 @@
           list.appendChild(toggleBtn);
           return;
         }
-        const extraActive = items
+        const extraActive = available
           .slice(LIMIT)
           .filter((el) => (el.dataset.filterState || 'off') !== 'off');
         const headCount = Math.max(0, LIMIT - extraActive.length);
-        const visible = [...items.slice(0, headCount), ...extraActive];
+        const visible = [...available.slice(0, headCount), ...extraActive];
         const visibleSet = new Set(visible);
-        const hidden = items.filter((el) => !visibleSet.has(el));
+        const hidden = available.filter((el) => !visibleSet.has(el));
         visible.forEach((el) => {
           el.classList.remove('hidden');
           list.appendChild(el);
@@ -368,11 +459,16 @@
         list.appendChild(toggleBtn);
       };
 
+      list._syncCollapsible = sync;
       toggleBtn.addEventListener('click', () => {
         expanded = !expanded;
         sync();
       });
       sync();
     });
+
+    if (initialAvailableFilters) {
+      applyAvailableFilters(initialAvailableFilters);
+    }
   })();
 </script>

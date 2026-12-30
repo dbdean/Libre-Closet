@@ -133,11 +133,11 @@ export class GarmentService {
     return conditions;
   }
 
-  async findAll(
+  private buildSearchWhere(
     userId?: number,
     dto: SearchGarmentDto = {},
     viewOwner?: number,
-  ): Promise<Garment[]> {
+  ): FilterQuery<Garment> {
     const fieldConditions: FilterQuery<Garment>[] = [
       ...this.buildFieldFilterConditions('category', dto.category, false),
       ...this.buildFieldFilterConditions('color', dto.color, true),
@@ -160,23 +160,89 @@ export class GarmentService {
         : {}),
     };
 
-    if (userId != null) {
-      if (viewOwner != null && viewOwner !== userId) {
-        return this.garmentRepository.find(
-          { owner: { id: viewOwner }, ...searchConditions },
-          { populate: ['photo'], orderBy: { id: 'DESC' } },
-        );
-      }
-      return this.garmentRepository.find(
-        { owner: { id: userId }, ...searchConditions },
-        { populate: ['photo'], orderBy: { id: 'DESC' } },
-      );
-    }
-    // AUTH_ENABLED=false: only return garments that belong to no user
+    const ownerCondition: FilterQuery<Garment> =
+      userId != null
+        ? {
+            owner: {
+              id: viewOwner != null && viewOwner !== userId ? viewOwner : userId,
+            },
+          }
+        : { owner: null };
+
+    return { ...ownerCondition, ...searchConditions };
+  }
+
+  private keepExcludedValues(raw?: string | string[]): string[] | undefined {
+    if (!raw) return undefined;
+    const items = (Array.isArray(raw) ? raw : [raw])
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith('!'));
+    return items.length > 0 ? items : undefined;
+  }
+
+  async findAll(
+    userId?: number,
+    dto: SearchGarmentDto = {},
+    viewOwner?: number,
+  ): Promise<Garment[]> {
     return this.garmentRepository.find(
-      { owner: null, ...searchConditions },
+      this.buildSearchWhere(userId, dto, viewOwner),
       { populate: ['photo'], orderBy: { id: 'DESC' } },
     );
+  }
+
+  /**
+   * Compute available filter values for each facet given the active selection.
+   * Each facet drops its own included values (while keeping its excluded values
+   * and all other active filters) so the user can switch between compatible values.
+   */
+  async findAvailableFiltersForQuery(
+    userId?: number,
+    dto: SearchGarmentDto = {},
+    viewOwner?: number,
+  ): Promise<{
+    categories: string[];
+    colors: string[];
+    hasNoColor: boolean;
+    sizes: string[];
+    hasNoSize: boolean;
+  }> {
+    const queryCache = new Map<string, Promise<Garment[]>>();
+    const fetchForDto = (facetDto: SearchGarmentDto): Promise<Garment[]> => {
+      const key = JSON.stringify([
+        facetDto.keyword ?? '',
+        facetDto.archived ?? '',
+        facetDto.category ?? '',
+        facetDto.color ?? '',
+        facetDto.size ?? '',
+      ]);
+      let promise = queryCache.get(key);
+      if (!promise) {
+        promise = this.garmentRepository.find(
+          this.buildSearchWhere(userId, facetDto, viewOwner),
+        );
+        queryCache.set(key, promise);
+      }
+      return promise;
+    };
+
+    const [catGarments, colorGarments, sizeGarments] = await Promise.all([
+      fetchForDto({ ...dto, category: this.keepExcludedValues(dto.category) }),
+      fetchForDto({ ...dto, color: this.keepExcludedValues(dto.color) }),
+      fetchForDto({ ...dto, size: this.keepExcludedValues(dto.size) }),
+    ]);
+
+    const categories = [...new Set(catGarments.map((g) => g.category).filter(Boolean))];
+    const colors = [
+      ...new Set(colorGarments.map((g) => g.color).filter((c): c is string => Boolean(c))),
+    ];
+    const hasNoColor = colorGarments.some((g) => !g.color);
+    const sizes = [
+      ...new Set(sizeGarments.map((g) => g.size).filter((s): s is string => Boolean(s))),
+    ];
+    const hasNoSize = sizeGarments.some((g) => !g.size);
+
+    return { categories, colors, hasNoColor, sizes, hasNoSize };
   }
 
   async findOne(
