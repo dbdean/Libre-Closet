@@ -107,6 +107,8 @@
   "GARMENTS_IN_OUTFIT": "Garments in this outfit",
   "ADD_PHOTO": "Add Photo",
   "TAKE_PHOTO": "Take Photo",
+  "ROTATE_LEFT": "Rotate left",
+  "ROTATE_RIGHT": "Rotate right",
   "UPDATE_PHOTO": "Update Photo",
   "REMOVE_PHOTO": "Remove Photo",
   "CONFIRM_DELETE_PHOTO": "Remove this photo?",
