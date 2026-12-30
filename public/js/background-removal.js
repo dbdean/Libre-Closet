@@ -261,7 +261,8 @@ export const wireUpPhotoInput = async () => {
     const runId = ++activeUploadRunId;
     const dialog = document.getElementById('maskEditorDialog');
     const section = document.getElementById('maskEditorSection');
-    if (section?.classList.contains('hidden')) section.classList.remove('hidden');
+    const wasSectionHidden = Boolean(section?.classList.contains('hidden'));
+    if (wasSectionHidden) section.classList.remove('hidden');
     if (dialog && !dialog.open) dialog.showModal();
     if (bgStatus) bgStatus.classList.remove('hidden');
     if (bgStatusText) {
@@ -273,6 +274,7 @@ export const wireUpPhotoInput = async () => {
     const squareBlob = await squarePadBlob(file);
     if (runId !== activeUploadRunId || (dialog && !dialog.open)) {
       if (bgStatus) bgStatus.classList.add('hidden');
+      if (wasSectionHidden && section) section.classList.add('hidden');
       return;
     }
 
@@ -367,6 +369,7 @@ export const wireUpPhotoInput = async () => {
         photoInput.value = '';
         nobgInput.value = '';
         pendingCropParam = null;
+        if (wasSectionHidden && section) section.classList.add('hidden');
         return;
       }
 
@@ -379,7 +382,14 @@ export const wireUpPhotoInput = async () => {
         pendingCropParam = `${x.toFixed(4)},${y.toFixed(4)},${size.toFixed(4)}`;
       }
 
-      if (submitBtn) {
+      if (photoForm) {
+        if (submitBtn) submitBtn.disabled = false;
+        if (typeof photoForm.requestSubmit === 'function') {
+          photoForm.requestSubmit();
+        } else if (submitBtn) {
+          submitBtn.click();
+        }
+      } else if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.click();
       }
