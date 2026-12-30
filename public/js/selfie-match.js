@@ -736,6 +736,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   let pendingPhotoFile = null;
   let pendingNobgFile = null;
   let pendingScanFile = null;
+  let pendingCropParam = null;
 
   function getExistingGarmentIds() {
     const ids = new Set();
@@ -1014,13 +1015,14 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     }
   }
 
-  function handleLocalSelfie(photoFile, nobgFile) {
+  function handleLocalSelfie(photoFile, nobgFile, cropParam = null) {
     const previewFile = nobgFile || photoFile;
     const scanFile = photoFile || nobgFile;
     if (!scanFile) return;
     pendingPhotoFile = photoFile || scanFile;
     pendingNobgFile = nobgFile || null;
     pendingScanFile = scanFile;
+    pendingCropParam = cropParam || null;
     form.setAttribute('hx-boost', 'false');
     previewImg.src = URL.createObjectURL(previewFile);
     previewWrap.classList.remove('hidden');
@@ -1042,6 +1044,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     pendingPhotoFile = null;
     pendingNobgFile = null;
     pendingScanFile = null;
+    pendingCropParam = null;
     photoInput.value = '';
     if (nobgInput) nobgInput.value = '';
     previewImg.src = '';
@@ -1055,6 +1058,7 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
     handleLocalSelfie(
       e.detail?.photoFile || photoInput.files?.[0],
       e.detail?.nobgFile || nobgInput?.files?.[0],
+      e.detail?.cropParam || null,
     );
   });
 
@@ -1100,7 +1104,10 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
         if (pendingNobgFile) {
           selfieFd.append('nobgPhoto', pendingNobgFile, pendingNobgFile.name || 'selfie.webp');
         }
-        await fetch(`/outfits/${targetOutfitId}/selfie`, {
+        const selfieUrl = pendingCropParam
+          ? `/outfits/${targetOutfitId}/selfie?crop=${encodeURIComponent(pendingCropParam)}`
+          : `/outfits/${targetOutfitId}/selfie`;
+        await fetch(selfieUrl, {
           method: 'POST',
           body: selfieFd,
         });

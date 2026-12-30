@@ -44,7 +44,6 @@
               id="addSelfieBtn"
               type="button"
               class="btn btn-outline btn-xs"
-              onclick="document.getElementById('maskEditorDialog')?.showModal()"
             >
               {{t 'lang.ADD_SELFIE'}}
             </button>
@@ -207,6 +206,9 @@
     });
 
     wireUpPhotoInput();
+    document.getElementById('addSelfieBtn')?.addEventListener('click', () => {
+      document.getElementById('maskEditorDialog')?.showModal();
+    });
     import('/js/selfie-match.js').then(({ initBuildOutfitSelfieScan }) => {
       initBuildOutfitSelfieScan({ outfitId: {{#if outfit}}{{outfit.id}}{{else}}null{{/if}} });
     });
