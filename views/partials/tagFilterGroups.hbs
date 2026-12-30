@@ -73,6 +73,9 @@
           const cur = btn.dataset.filterState || 'off';
           const next = cur === 'off' ? 'include' : cur === 'include' ? 'exclude' : 'off';
           applyTagVisual(btn, next);
+          if (btn.dataset.tagInputName === 'modal-tag') {
+            window.__refreshAvailableFilters?.();
+          }
         });
       }
     });
@@ -91,8 +94,19 @@
 
       let expanded = false;
       const sync = () => {
+        const available = items.filter((el) => el.dataset.filterUnavailable !== '1');
+        if (available.length <= LIMIT) {
+          available.forEach((el) => {
+            el.classList.remove('hidden');
+            list.appendChild(el);
+          });
+          toggleBtn.classList.add('hidden');
+          list.appendChild(toggleBtn);
+          return;
+        }
+        toggleBtn.classList.remove('hidden');
         if (expanded) {
-          items.forEach((el) => {
+          available.forEach((el) => {
             el.classList.remove('hidden');
             list.appendChild(el);
           });
@@ -101,13 +115,13 @@
           return;
         }
 
-        const extraActive = items
+        const extraActive = available
           .slice(LIMIT)
           .filter((el) => (el.dataset.filterState || 'off') !== 'off');
         const headCount = Math.max(0, LIMIT - extraActive.length);
-        const visible = [...items.slice(0, headCount), ...extraActive];
+        const visible = [...available.slice(0, headCount), ...extraActive];
         const visibleSet = new Set(visible);
-        const hidden = items.filter((el) => !visibleSet.has(el));
+        const hidden = available.filter((el) => !visibleSet.has(el));
 
         visible.forEach((el) => {
           el.classList.remove('hidden');
@@ -121,6 +135,7 @@
         list.appendChild(toggleBtn);
       };
 
+      list._syncCollapsible = sync;
       toggleBtn.addEventListener('click', () => {
         expanded = !expanded;
         sync();

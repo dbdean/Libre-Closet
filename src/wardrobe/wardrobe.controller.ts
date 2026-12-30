@@ -91,9 +91,14 @@ export class WardrobeController {
       }
     }
 
-    const [garments, filters] = await Promise.all([
+    const [garments, filters, initialAvailableFilters] = await Promise.all([
       this.garmentService.findAll(userId, query, viewOwner),
       this.garmentService.findAvailableFilters(viewOwner ?? userId),
+      this.garmentService.findAvailableFiltersForQuery(
+        userId,
+        query,
+        viewOwner,
+      ),
     ]);
     const buildValueChips = (
       field: 'category' | 'color' | 'size',
@@ -196,6 +201,7 @@ export class WardrobeController {
       colors: this.colorOptions(i18n),
       colorValues: Object.values(GarmentColor),
       availableSizes: filters.sizes,
+      initialAvailableFilters,
       archiveReasons,
       activeArchiveReasonLabel,
       tagGroups: filters.tagGroups,
@@ -214,6 +220,29 @@ export class WardrobeController {
       viewOwner: viewOwner ?? null,
       canEdit,
     };
+  }
+
+  @Get('filters')
+  async availableFilters(
+    @Req() req: FastifyRequest,
+    @Query() query: SearchGarmentDto,
+    @Query('ownerId') ownerId: string | undefined,
+  ) {
+    const userId = this.userId(req);
+    let viewOwner: number | undefined;
+    if (ownerId && userId != null) {
+      const parsed = parseInt(ownerId, 10);
+      if (parsed !== userId) {
+        const canView = await this.shareService.canView(userId, parsed);
+        if (!canView) throw new ForbiddenException();
+        viewOwner = parsed;
+      }
+    }
+    return this.garmentService.findAvailableFiltersForQuery(
+      userId,
+      query,
+      viewOwner,
+    );
   }
 
   @Get('new')
