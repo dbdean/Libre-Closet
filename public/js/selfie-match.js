@@ -571,6 +571,15 @@ export function initOutfitSelfieScan({
 
   const existingSet = new Set(existingGarmentIds.map(Number));
 
+  function syncSubmitButton() {
+    const submitBtn = resultsForm.querySelector('button[type="submit"]');
+    if (!submitBtn) return;
+    const checkedCount = matchesList.querySelectorAll(
+      'input[type="checkbox"]:checked:not(.hidden)',
+    ).length;
+    submitBtn.disabled = checkedCount === 0;
+  }
+
   function renderNewMatches(slots) {
     matchesList.innerHTML = '';
     const newCount = slots.filter(
@@ -595,6 +604,7 @@ export function initOutfitSelfieScan({
       checkbox.type = 'checkbox';
       checkbox.className = 'checkbox checkbox-primary checkbox-sm';
       checkbox.checked = !isExisting(selectedMatch);
+      if (isExisting(selectedMatch)) checkbox.classList.add('hidden');
 
       const cropImg = document.createElement('img');
       cropImg.src = slot.cropDataUrl;
@@ -621,7 +631,11 @@ export function initOutfitSelfieScan({
 
       function updateSelected(match) {
         selectedMatch = match;
-        if (match && checkbox.checked) {
+        const alreadyInOutfit = isExisting(match);
+        checkbox.classList.toggle('hidden', alreadyInOutfit);
+        if (alreadyInOutfit) checkbox.checked = false;
+
+        if (match && !alreadyInOutfit && checkbox.checked) {
           hiddenCat.value = match.item.category;
           hiddenId.value = String(match.item.id);
           hiddenCat.disabled = false;
@@ -630,6 +644,7 @@ export function initOutfitSelfieScan({
           hiddenCat.disabled = true;
           hiddenId.disabled = true;
         }
+        syncSubmitButton();
 
         const pct = Math.round(match.score * 100);
         const inOutfitBadge = existingSet.has(match.item.id)
@@ -690,6 +705,7 @@ export function initOutfitSelfieScan({
 
     resultsForm.action = `/outfits/${outfitId}/add-garments`;
     resultsForm.classList.remove('hidden');
+    syncSubmitButton();
   }
 
   async function runScan() {
