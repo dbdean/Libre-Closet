@@ -148,12 +148,11 @@
     wireUpEditMaskBtn('{{outfit.selfie.fileName}}', {{outfit.id}}, '/outfits/{{outfit.id}}/selfie/nobg');
 
     import('/js/selfie-match.js').then(({ initOutfitSelfieScan }) => {
-      const params = new URLSearchParams(window.location.search);
       initOutfitSelfieScan({
         outfitId: {{outfit.id}},
         selfieFileName: '{{outfit.selfie.fileName}}',
         existingGarmentIds: [{{#each garments}}{{this.id}}{{#unless @last}},{{/unless}}{{/each}}],
-        autoStart: params.get('selfieSaved') === '1',
+        autoStart: false,
       });
     });
     {{/if}}
