@@ -7,7 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- ...
+## 0.6.2 2026-12-24
+
+#### Added
+
+- Calendar: added a °C/°F toggle for the weather forecast (remembered in a cookie), overriding the Accept-Language default (#157)
+- Garment page: rotate the photo left or right (#141)
+
+#### Fixed
+
+- Stop HTMX nesting the full page inside auth forms (#145)
+- Default the htmx target to main globally so swaps update the correct region (#145)
+- Filter modal radios are focusable and visible to screen readers (#137)
+- Password reset hardening: cap PIN guesses at 5 attempts, expire reset PINs after 15 minutes, and delete used reset records safely without affecting the user account
+- HTMX auth form success redirects now respond with HX-Redirect and status 200 so the browser navigates to the destination instead of swapping content (#185)
+
+## 0.6.1 2026-12-20
+
+#### Added
+
+- Expanded Danish translations for landing copy and form validation (#152)
+
+#### Fixed
+
+- Garment colors were not translated; color picker now shows localized color names in all 7 languages (#153)
+- Pinned Playwright CI jobs to ubuntu-24.04 runner (#175)
 
 ## 0.6.0 2026-10-5
 
