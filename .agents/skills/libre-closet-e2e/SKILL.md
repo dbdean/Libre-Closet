@@ -30,6 +30,8 @@ docker run --rm --network host \
 
 - Cover both **direct navigation** and **`hx-boost` navigation** when testing page scripts/modals.
 - Verify HTTP responses (e.g. `POST` status and `HX-Redirect` destination) and final rendered DOM state.
+- Attach `page.on('pageerror', ...)` and `page.on('console', ...)` listeners and fail on unexpected runtime/CSP/module errors, not just missing DOM elements.
+- Exercise the full user interaction (e.g., clicking triggers, opening `#maskEditorDialog`, uploading a real image, accepting/closing the modal, and submitting the form) rather than checking initial page render alone.
 
 ## 3. Clean up
 ```bash
