@@ -388,7 +388,6 @@ export function initOutfitSelfieScan({
   outfitId,
   selfieFileName,
   existingGarmentIds = [],
-  autoStart = false,
 }) {
   const panel = document.getElementById('selfie-match-panel');
   if (!panel) return;
@@ -708,9 +707,6 @@ export function initOutfitSelfieScan({
   }
 
   scanBtn.addEventListener('click', runScan);
-  if (autoStart) {
-    runScan();
-  }
 }
 
 /**

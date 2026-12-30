@@ -152,7 +152,6 @@
         outfitId: {{outfit.id}},
         selfieFileName: '{{outfit.selfie.fileName}}',
         existingGarmentIds: [{{#each garments}}{{this.id}}{{#unless @last}},{{/unless}}{{/each}}],
-        autoStart: false,
       });
     });
     {{/if}}
