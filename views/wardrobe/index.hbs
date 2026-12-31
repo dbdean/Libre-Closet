@@ -322,6 +322,7 @@
 <script>
   (function () {
     const SORT_STORAGE_KEY = 'wardrobeSort';
+    const PREFS_COOKIE_NAME = 'lc_wardrobe_prefs';
     const FILTER_KEYS = ['keyword', 'category', 'color', 'size', 'archived', 'archiveReason', 'tag'];
     const sortSelect = document.getElementById('wardrobe-sort');
     const params = new URLSearchParams(
@@ -329,6 +330,73 @@
     );
     const ownerScope = params.get('ownerId') || 'self';
     const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
+
+    function readPrefsCookie() {
+      try {
+        const match = document.cookie.match(/(?:^|;\s*)lc_wardrobe_prefs=([^;]*)/);
+        if (!match) return {};
+        const parsed = JSON.parse(decodeURIComponent(match[1]));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function writePrefsCookie(prefs) {
+      try {
+        const encoded = encodeURIComponent(JSON.stringify(prefs));
+        document.cookie = `${PREFS_COOKIE_NAME}=${encoded}; path=/; max-age=31536000; SameSite=Lax`;
+      } catch (_) {}
+    }
+
+    function compactFilters(state) {
+      const out = {};
+      for (const key of ['keyword', 'archived', 'archiveReason']) {
+        if (typeof state[key] === 'string' && state[key]) out[key] = state[key];
+      }
+      for (const key of ['category', 'color', 'size', 'tag']) {
+        const raw = state[key];
+        const vals = Array.isArray(raw) ? raw : typeof raw === 'string' && raw ? [raw] : [];
+        const clean = vals.filter((v) => typeof v === 'string' && v);
+        if (clean.length > 0) out[key] = clean;
+      }
+      return out;
+    }
+
+    function saveSortPref(sortVal) {
+      try {
+        localStorage.setItem(SORT_STORAGE_KEY, sortVal);
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (prefs.sort !== sortVal) {
+        prefs.sort = sortVal;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    function saveFilterPref(state) {
+      try {
+        localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (!prefs.filters || typeof prefs.filters !== 'object') prefs.filters = {};
+      const compacted = compactFilters(state);
+      if (JSON.stringify(prefs.filters[ownerScope]) !== JSON.stringify(compacted)) {
+        prefs.filters[ownerScope] = compacted;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    function clearFilterPref() {
+      try {
+        localStorage.removeItem(FILTER_STORAGE_KEY);
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (prefs.filters && typeof prefs.filters === 'object' && ownerScope in prefs.filters) {
+        delete prefs.filters[ownerScope];
+        writePrefsCookie(prefs);
+      }
+    }
 
     const LIMIT = 12;
     const activeFilterKeys = {{{json activeFilterKeys}}} || {};
@@ -605,21 +673,20 @@
 
       try {
         if (urlSort && validValues.has(urlSort)) {
-          localStorage.setItem(SORT_STORAGE_KEY, urlSort);
+          saveSortPref(urlSort);
         } else if (!params.get('sort')) {
           const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
           if (savedSort && validValues.has(savedSort) && savedSort !== sortSelect.value) {
             sortSelect.value = savedSort;
             params.set('sort', savedSort);
+            saveSortPref(savedSort);
             redirectNeeded = true;
           }
         }
       } catch (_) {}
 
       sortSelect.addEventListener('change', () => {
-        try {
-          localStorage.setItem(SORT_STORAGE_KEY, sortSelect.value);
-        } catch (_) {}
+        saveSortPref(sortSelect.value);
         sortSelect.form?.submit();
       });
     }
@@ -631,10 +698,10 @@
         const nextParams = new URL(chip.href, window.location.origin).searchParams;
         const stillHasFilter = FILTER_KEYS.some((k) => nextParams.getAll(k).some(Boolean));
         if (!stillHasFilter) {
-          localStorage.removeItem(FILTER_STORAGE_KEY);
+          clearFilterPref();
         }
       } catch (_) {}
-    });
+    }, true);
 
     const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
     try {
@@ -655,18 +722,20 @@
           state.size.length > 0 ||
           state.tag.length > 0;
         if (hasActiveFilter) {
-          localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+          saveFilterPref(state);
         } else {
-          localStorage.removeItem(FILTER_STORAGE_KEY);
+          clearFilterPref();
         }
       } else {
         const rawSaved = localStorage.getItem(FILTER_STORAGE_KEY);
         if (rawSaved) {
           const saved = JSON.parse(rawSaved);
           if (saved && typeof saved === 'object') {
+            let hasSaved = false;
             for (const key of ['keyword', 'archived', 'archiveReason']) {
               if (typeof saved[key] === 'string' && saved[key]) {
                 params.set(key, saved[key]);
+                hasSaved = true;
                 redirectNeeded = true;
               }
             }
@@ -679,9 +748,13 @@
               for (const v of vals) {
                 if (typeof v === 'string' && v) {
                   params.append(key, v);
+                  hasSaved = true;
                   redirectNeeded = true;
                 }
               }
+            }
+            if (hasSaved) {
+              saveFilterPref(saved);
             }
           }
         }
@@ -707,9 +780,7 @@
       if (!form) return;
       form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
       if (!apply) {
-        try {
-          localStorage.removeItem(FILTER_STORAGE_KEY);
-        } catch (_) {}
+        clearFilterPref();
         return;
       }
       document.querySelectorAll("button[data-tag-input-name='modal-tag']").forEach((btn) => {
