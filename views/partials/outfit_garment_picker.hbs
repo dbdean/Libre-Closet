@@ -6,11 +6,21 @@
     class="card bg-base-200/60 hover:bg-base-200 border border-base-300/60 hover:border-primary text-left transition-colors overflow-hidden cursor-pointer"
     data-category="{{this.category}}"
     data-garment-id="{{this.id}}"
+    data-garment-name="{{this.name}}"
+    data-garment-photo="{{this.photo}}"
     _="on click
        js(me)
          const cat = me.dataset.category;
-         const id = me.dataset.garmentId;
-         htmx.ajax('GET', '/outfits/row-fragment?category=' + encodeURIComponent(cat) + '&garmentId=' + encodeURIComponent(id), {target: '#outfit-rows-list', swap: 'beforeend'});
+         const id = Number(me.dataset.garmentId);
+         const name = me.dataset.garmentName;
+         const photo = me.dataset.garmentPhoto || null;
+         if (document.getElementById('flatlay-canvas')) {
+           document.dispatchEvent(new CustomEvent('flatlay:add-garment', {
+             detail: { garmentId: id, category: cat, name, photo }
+           }));
+         } else {
+           htmx.ajax('GET', '/outfits/row-fragment?category=' + encodeURIComponent(cat) + '&garmentId=' + encodeURIComponent(id), {target: '#outfit-rows-list', swap: 'beforeend'});
+         }
          document.getElementById('garment-picker-modal').close();
        end"
   >

@@ -14,9 +14,18 @@ import { ShareableId } from './shareableId.entity';
 import { Tag } from './tag.entity';
 import { User } from './user.entity';
 
+export interface OutfitSlotPosition {
+  x: number;
+  y: number;
+}
+
 export interface OutfitSlot {
   category: string;
   garmentId: number | null;
+  position?: OutfitSlotPosition;
+  rotation?: number;
+  scale?: number;
+  zIndex?: number;
 }
 
 @Entity()

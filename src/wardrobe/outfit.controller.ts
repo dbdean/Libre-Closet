@@ -24,6 +24,10 @@ import { CalendarService } from './calendar.service';
 import { parseSquareCropParam } from '../file/file-service.abstract';
 import { orderOutfitGarments } from './outfit-order.util';
 import {
+  buildFlatLayItems,
+  getDefaultFlatLayTransform,
+} from './outfit-flatlay.util';
+import {
   buildActiveTagChips,
   formatTagsForView,
   parseTagStrings,
@@ -91,6 +95,7 @@ export class OutfitController {
     const outfits = outfitList.map((outfit) => {
       const allWornDays = wornDatesMap.get(outfit.id) ?? [];
       const wornDays = allWornDays.slice(0, 3);
+      const flatLay = buildFlatLayItems(outfit);
       return {
         id: outfit.id,
         name: outfit.name,
@@ -98,6 +103,8 @@ export class OutfitController {
         selfie: outfit.selfie,
         sortLabel: outfit.sortLabel,
         garments: orderOutfitGarments(outfit),
+        hasFlatLay: flatLay.hasFlatLay,
+        flatLayItems: flatLay.items,
         tags: outfit.tags.getItems(),
         wornDays,
         extraWornDaysCount: Math.max(0, allWornDays.length - wornDays.length),
@@ -152,6 +159,19 @@ export class OutfitController {
       [],
       i18n,
     );
+    const initialFlatLayItems = preselectedGarment
+      ? [
+          {
+            garmentId: preselectedGarment.id,
+            category: preselectedGarment.category,
+            name: preselectedGarment.name || `Garment #${preselectedGarment.id}`,
+            photo: preselectedGarment.photo
+              ? `/file/nobg/${preselectedGarment.photo.fileName}`
+              : null,
+            ...getDefaultFlatLayTransform(preselectedGarment.category, 0),
+          },
+        ]
+      : [];
     return {
       outfit: null,
       scheduleDate: scheduleDate || null,
@@ -159,6 +179,7 @@ export class OutfitController {
       hasGarments: garments.length > 0,
       categoryRows,
       allCategoryRows,
+      initialFlatLayJson: JSON.stringify(initialFlatLayItems),
       pickerColors: this.buildPickerColors(garments, i18n),
       tagGroups,
       outfitTags: [],
@@ -174,6 +195,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      slotsJson?: string;
       tags?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
@@ -184,6 +206,7 @@ export class OutfitController {
     const slots = this.outfitService.parseSlotsFromBody(
       body.category,
       body.garmentId,
+      body.slotsJson,
     );
 
     const outfit = await this.outfitService.create(
@@ -300,8 +323,17 @@ export class OutfitController {
     );
     const wornDaysCount = calendarEntries.filter((e) => e.isWorn).length;
     const garments = orderOutfitGarments(outfit);
+    const flatLay = buildFlatLayItems(outfit);
     const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
-    return { outfit, garments, calendarEntries, wornDaysCount, outfitTags };
+    return {
+      outfit,
+      garments,
+      hasFlatLay: flatLay.hasFlatLay,
+      flatLayItems: flatLay.items,
+      calendarEntries,
+      wornDaysCount,
+      outfitTags,
+    };
   }
 
   @Get(':id/edit')
@@ -321,6 +353,19 @@ export class OutfitController {
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
     const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
+    const flatLay = buildFlatLayItems(outfit);
+    const initialFlatLayItems = flatLay.items.map((item) => ({
+      garmentId: item.garment.id,
+      category: item.category,
+      name: item.garment.name || `Garment #${item.garment.id}`,
+      photo: item.garment.photo
+        ? `/file/nobg/${item.garment.photo.fileName}`
+        : null,
+      position: item.position,
+      rotation: item.rotation,
+      scale: item.scale,
+      zIndex: item.zIndex,
+    }));
     return {
       outfit,
       returnTo: returnTo || `/outfits/${id}`,
@@ -333,6 +378,7 @@ export class OutfitController {
         outfit.slots,
       ),
       allCategoryRows: this.outfitService.buildCategoryRows(garments, [], i18n),
+      initialFlatLayJson: JSON.stringify(initialFlatLayItems),
       tagGroups,
       outfitTags,
       pickerColors: this.buildPickerColors(garments, i18n),
@@ -349,6 +395,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      slotsJson?: string;
       tags?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
@@ -359,6 +406,7 @@ export class OutfitController {
     const slots = this.outfitService.parseSlotsFromBody(
       body.category,
       body.garmentId,
+      body.slotsJson,
     );
 
     await this.outfitService.update(

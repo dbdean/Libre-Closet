@@ -1047,6 +1047,20 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
 
   function getExistingGarmentIds() {
     const ids = new Set();
+    const slotsInput = document.getElementById('flatlay-slots-json');
+    if (slotsInput?.value) {
+      try {
+        const parsed = JSON.parse(slotsInput.value);
+        if (Array.isArray(parsed)) {
+          for (const s of parsed) {
+            const val = Number(s?.garmentId);
+            if (Number.isInteger(val) && val > 0) ids.add(val);
+          }
+        }
+      } catch {
+        // ignore invalid json
+      }
+    }
     form.querySelectorAll('input[name="garmentId"]').forEach((input) => {
       const val = Number(input.value);
       if (Number.isInteger(val) && val > 0) ids.add(val);
@@ -1055,9 +1069,23 @@ export function initBuildOutfitSelfieScan({ outfitId = null } = {}) {
   }
 
   function addGarmentToBuilder(item) {
+    if (getExistingGarmentIds().has(item.id)) return;
+    const flatLayCanvas = document.getElementById('flatlay-canvas');
+    if (flatLayCanvas) {
+      document.dispatchEvent(
+        new CustomEvent('flatlay:add-garment', {
+          detail: {
+            garmentId: item.id,
+            category: item.category,
+            name: item.name,
+            photo: item.fileName ? `/file/nobg/${item.fileName}` : null,
+          },
+        }),
+      );
+      return;
+    }
     const rowsList = document.getElementById('outfit-rows-list');
     if (!rowsList || !window.htmx) return;
-    if (getExistingGarmentIds().has(item.id)) return;
 
     const emptyRow = Array.from(rowsList.querySelectorAll('[data-category]')).find(
       (row) => {

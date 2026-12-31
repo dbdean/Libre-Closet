@@ -167,6 +167,32 @@
       });
     });
   </script>
+  {{!-- Flat-lay collage --}}
+  {{#if hasFlatLay}}
+  <div class="relative aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-box bg-base-200/70 border border-base-300 mb-6">
+    {{#each flatLayItems}}
+    <a
+      href="/wardrobe/{{garment.id}}"
+      title="{{garment.name}}"
+      class="absolute w-[38%] block hover:brightness-105 transition"
+      style="left: calc({{position.x}} / 10 * 1%); top: calc({{position.y}} / 10 * 1%); z-index: {{zIndex}}; transform: translate(-50%, -50%) rotate({{rotation}}deg) scale({{scale}}); transform-origin: center center;"
+    >
+      {{#if garment.photo}}
+      <img
+        src="/file/nobg/{{garment.photo.fileName}}"
+        alt="{{garment.name}}"
+        class="block w-full aspect-square object-contain drop-shadow-sm"
+      />
+      {{else}}
+      <div class="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-xs text-base-content/60 text-center p-2">
+        {{garment.name}}
+      </div>
+      {{/if}}
+    </a>
+    {{/each}}
+  </div>
+  {{/if}}
+
   {{!-- Garments grid --}}
   <h2 class="font-semibold mb-3">{{t 'lang.GARMENTS_IN_OUTFIT'}}</h2>
   {{#if garments.length}}
