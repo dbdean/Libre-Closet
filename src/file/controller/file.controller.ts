@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { SkipThrottle } from '@nestjs/throttler';
 import { AuthGuard } from '../../auth/auth.guard';
 import { Payload } from '../../auth/dto/payload.dto';
 import { User } from '../../auth/user.decorator';
@@ -58,12 +59,14 @@ export class FileController {
     };
   }
 
+  @SkipThrottle()
   @Get(':fileName')
   @Header('Cache-Control', 'public, max-age=31536000, immutable') // public for CDN, max-age= 1 year for immutable content
   async getFile(@Param('fileName') fileName: string) {
     return this.fileService.get(fileName);
   }
 
+  @SkipThrottle()
   @Get('watermark/:shareableId')
   @Header('Cache-Control', 'public, max-age=86400') // public for CDN, max-age= 24hrs in seconds
   @Header('content-type', 'image/jpeg')
@@ -72,6 +75,7 @@ export class FileController {
     return this.fileService.watermarkImage(fileStream);
   }
 
+  @SkipThrottle()
   @Get('nobg/:fileName')
   @Header('content-type', 'image/webp')
   async nobg(@Param('fileName') fileName: string, @Res() reply: FastifyReply) {
@@ -79,6 +83,7 @@ export class FileController {
     return this.sendNobgStream(stream, `/file/${fileName}`, reply);
   }
 
+  @SkipThrottle()
   @Get('nobg-full/:fileName')
   @Header('content-type', 'image/webp')
   async nobgFull(
