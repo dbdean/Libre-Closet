@@ -348,3 +348,11 @@ body {
     box-shadow: 0 1px color-mix(in oklab, var(--input-color) calc(var(--depth) * 10%), #0000);
   }
 }
+
+.flatlay-collage-item.is-hovered img {
+  filter: drop-shadow(1.5px 0 0 var(--color-primary))
+    drop-shadow(-1.5px 0 0 var(--color-primary))
+    drop-shadow(0 1.5px 0 var(--color-primary))
+    drop-shadow(0 -1.5px 0 var(--color-primary))
+    drop-shadow(0 0 6px color-mix(in oklab, var(--color-primary) 55%, transparent));
+}
