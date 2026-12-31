@@ -22,6 +22,7 @@ import {
 import { TemperatureUnit } from '../weather/temperature-unit.util';
 import { weatherCodeToDescription } from '../weather/weathercode.util';
 import { orderOutfitGarments } from './outfit-order.util';
+import { buildFlatLayItems } from './outfit-flatlay.util';
 
 @Injectable()
 export class CalendarService {
@@ -431,6 +432,7 @@ export class CalendarService {
           const garmentPhotos = orderOutfitGarments(outfit)
             .map((g) => g.photo?.fileName ?? null)
             .filter((f): f is string => f !== null);
+          const flatLay = buildFlatLayItems(outfit);
           return {
             id: entry.id,
             wornAt: entry.wornAt ?? null,
@@ -438,6 +440,8 @@ export class CalendarService {
               id: outfit.id,
               name: outfit.name || null,
               garmentPhotos,
+              hasFlatLay: flatLay.hasFlatLay,
+              flatLayItems: flatLay.items,
               chipHue: CHIP_HUES[entryIndex % CHIP_HUES.length],
             },
           };

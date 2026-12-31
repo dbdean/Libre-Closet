@@ -163,8 +163,17 @@
             style="{{#if this.wornAt}}background:hsl({{this.outfit.chipHue}} 65% 55% / 0.22);border-color:hsl({{this.outfit.chipHue}} 65% 60% / 0.45);color:hsl({{this.outfit.chipHue}} 80% 75%){{else}}background:hsl({{this.outfit.chipHue}} 55% 50% / 0.08);border-color:hsl({{this.outfit.chipHue}} 55% 55% / 0.22);color:hsl({{this.outfit.chipHue}} 50% 65%){{/if}}"
             onclick="window.location.href='/outfits/{{this.outfit.id}}/edit?returnTo=/calendar&returnToWeek={{../dateParam}}'"
           >
-            {{!-- Left: garment thumbnails if available, else name/untitled
-            fallback --}} {{#if this.outfit.garmentPhotos.length}}
+            {{!-- Left: flat-lay preview if available, else garment thumbnails or name --}}
+            {{#if this.outfit.hasFlatLay}}
+            <span class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="relative size-10 rounded bg-base-200/70 overflow-hidden shrink-0">
+                {{> outfit_flatlay_collage items=this.outfit.flatLayItems}}
+              </span>
+              {{#if this.outfit.name}}
+              <span class="truncate">{{this.outfit.name}}</span>
+              {{/if}}
+            </span>
+            {{else if this.outfit.garmentPhotos.length}}
             <span
               class="flex items-center gap-0.5 min-w-0 overflow-hidden flex-1"
             >
