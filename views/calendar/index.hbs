@@ -166,7 +166,7 @@
             {{!-- Left: flat-lay preview if available, else garment thumbnails or name --}}
             {{#if this.outfit.hasFlatLay}}
             <span class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="relative size-10 rounded bg-base-200/70 overflow-hidden shrink-0">
+              <span class="relative isolate size-10 rounded bg-base-200/70 overflow-hidden shrink-0">
                 {{> outfit_flatlay_collage items=this.outfit.flatLayItems}}
               </span>
               {{#if this.outfit.name}}
