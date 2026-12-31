@@ -42,7 +42,12 @@
       <h2 class="card-title">{{outfit.name}}</h2>
       {{#if outfit.notes}}
       <p class="text-base-content/60 text-sm">{{outfit.notes}}</p>
-      {{/if}} {{#if garments.length}}
+      {{/if}}
+      {{#if hasFlatLay}}
+      <div class="relative aspect-square w-full overflow-hidden rounded-box bg-base-200/70 border border-base-300">
+        {{> outfit_flatlay_collage items=flatLayItems selfie=outfit.selfie name=outfit.name}}
+      </div>
+      {{else if garments.length}}
       <div class="flex flex-wrap gap-2">
         {{#each garments}} {{#if this.photo}}
         <img src="/file/nobg/{{this.photo.fileName}}" alt="{{this.name}}"

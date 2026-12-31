@@ -7,6 +7,7 @@ import { Garment } from '../dal/entity/garment.entity';
 import { Outfit } from '../dal/entity/outfit.entity';
 import { EntityManager, EntityRepository } from '@mikro-orm/core';
 import { orderOutfitGarments } from '../wardrobe/outfit-order.util';
+import { buildFlatLayItems } from '../wardrobe/outfit-flatlay.util';
 
 export interface OpenGraphTagValues {
   ogUrl: string;
@@ -76,10 +77,13 @@ export class OpenGraphService {
     if (type == 'outfit') {
       const outfit = await this.outfitRepository.findOne(
         { shareableId },
-        { populate: ['owner', 'garments', 'garments.photo'] },
+        { populate: ['owner', 'garments', 'garments.photo', 'selfie'] },
       );
       const createdBy = await outfit?.owner?.load();
       const garments = outfit ? orderOutfitGarments(outfit) : [];
+      const flatLay = outfit
+        ? buildFlatLayItems(outfit)
+        : { hasFlatLay: false, items: [] };
       const firstPhotoGarment = garments.find((g) => g.photo);
       const ogImage = firstPhotoGarment?.photo
         ? this.fileUrlService.getWatermarkedFileUrl(
@@ -94,6 +98,8 @@ export class OpenGraphService {
         ogImage,
         outfit,
         garments,
+        hasFlatLay: flatLay.hasFlatLay,
+        flatLayItems: flatLay.items,
         createdBy,
       };
     }

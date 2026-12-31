@@ -67,35 +67,7 @@
           href="/outfits/{{this.id}}"
           class="relative block aspect-square w-full overflow-hidden rounded-box bg-base-200/70 mt-1"
         >
-          {{#each this.flatLayItems}}
-          <div
-            class="absolute w-[38%]"
-            style="left: calc({{position.x}} / 10 * 1%); top: calc({{position.y}} / 10 * 1%); z-index: {{zIndex}}; transform: translate(-50%, -50%) rotate({{rotation}}deg) scale({{scale}}); transform-origin: center center;"
-          >
-            {{#if garment.photo}}
-            <img
-              src="/file/nobg/{{garment.photo.fileName}}"
-              alt="{{garment.name}}"
-              loading="lazy"
-              decoding="async"
-              class="block w-full aspect-square object-contain drop-shadow-sm"
-            />
-            {{else}}
-            <div class="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-[10px] text-base-content/50 text-center p-1">
-              {{garment.name}}
-            </div>
-            {{/if}}
-          </div>
-          {{/each}}
-          {{#if this.selfie}}
-          <img
-            src="/file/nobg/{{this.selfie.fileName}}"
-            alt="{{this.name}}"
-            loading="lazy"
-            decoding="async"
-            class="absolute bottom-2 right-2 z-50 size-14 rounded-box object-cover ring-2 ring-base-100 shadow-md"
-          />
-          {{/if}}
+          {{> outfit_flatlay_collage items=this.flatLayItems selfie=this.selfie name=this.name}}
         </a>
         {{else}}
         <a href="/outfits/{{this.id}}" class="flex flex-wrap gap-1 mt-1">

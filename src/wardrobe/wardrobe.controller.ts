@@ -30,6 +30,7 @@ import type { SearchGarmentDto } from './dto/search-garment.dto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { parseSquareCropParam } from '../file/file-service.abstract';
 import { orderOutfitGarments } from './outfit-order.util';
+import { buildFlatLayItems } from './outfit-flatlay.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('wardrobe')
@@ -768,12 +769,15 @@ export class WardrobeController {
                 });
         }
       }
+      const flatLay = buildFlatLayItems(o);
       return {
         id: o.id,
         name: o.name?.trim() ? o.name : null,
         notes: o.notes ?? null,
         wornText,
         selfie: o.selfie ? { fileName: o.selfie.fileName } : null,
+        hasFlatLay: flatLay.hasFlatLay,
+        flatLayItems: flatLay.items,
         garments: orderOutfitGarments(o).map((g: any) => ({
           id: g.id,
           name: g.name,

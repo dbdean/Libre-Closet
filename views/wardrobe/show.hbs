@@ -415,23 +415,17 @@
         {{/unless}}
       </div>
       {{#if garmentOutfits.length}}
-      <div class="flex flex-col gap-2">
+      <div class="grid grid-cols-2 gap-2.5">
         {{#each garmentOutfits}}
         <a
           href="/outfits/{{this.id}}"
-          class="flex flex-col gap-1.5 p-2 rounded-box bg-base-200/50 hover:bg-base-200 transition-colors no-underline"
+          class="flex flex-col gap-1.5 p-2 rounded-box bg-base-200/50 hover:bg-base-200 transition-colors no-underline min-w-0"
         >
-          {{#if this.name}}
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-sm truncate">{{this.name}}</span>
+          {{#if this.hasFlatLay}}
+          <div class="relative aspect-square w-full overflow-hidden rounded-box bg-base-200/70">
+            {{> outfit_flatlay_collage items=this.flatLayItems selfie=this.selfie name=this.name}}
           </div>
-          {{/if}}
-          {{#if this.wornText}}
-          <p class="text-xs text-base-content/60">{{this.wornText}}</p>
-          {{/if}}
-          {{#if this.notes}}
-          <p class="text-xs text-base-content/60 line-clamp-1">{{this.notes}}</p>
-          {{/if}}
+          {{else}}
           {{#if this.garments.length}}
           <div class="flex flex-wrap gap-1">
             {{#if this.selfie}}
@@ -468,6 +462,16 @@
             {{/if}}
             {{/each}}
           </div>
+          {{/if}}
+          {{/if}}
+          {{#if this.name}}
+          <span class="font-medium text-xs truncate">{{this.name}}</span>
+          {{/if}}
+          {{#if this.wornText}}
+          <p class="text-[11px] text-base-content/60 truncate">{{this.wornText}}</p>
+          {{/if}}
+          {{#if this.notes}}
+          <p class="text-[11px] text-base-content/60 line-clamp-1">{{this.notes}}</p>
           {{/if}}
         </a>
         {{/each}}
