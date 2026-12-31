@@ -19,6 +19,7 @@ import { GarmentCategory } from './garment-category.enum';
 import { GarmentService } from './garment.service';
 import { CreateOutfitDto } from './dto/create-outfit.dto';
 import { UpdateOutfitDto } from './dto/update-outfit.dto';
+import { sanitizeOutfitSlot } from './outfit-flatlay.util';
 export type OutfitSort =
   | 'newest'
   | 'oldest'
@@ -363,7 +364,23 @@ export class OutfitService {
   parseSlotsFromBody(
     category: string | string[] | undefined,
     garmentId: string | string[] | undefined,
+    slotsJson?: string,
   ): OutfitSlot[] {
+    if (typeof slotsJson === 'string' && slotsJson.trim()) {
+      try {
+        const parsed = JSON.parse(slotsJson);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .map((item) => sanitizeOutfitSlot(item))
+            .filter(
+              (slot): slot is OutfitSlot =>
+                slot !== null && slot.garmentId !== null,
+            );
+        }
+      } catch {
+        // Fall through to legacy category/garmentId arrays
+      }
+    }
     const cats = Array.isArray(category)
       ? category
       : category
