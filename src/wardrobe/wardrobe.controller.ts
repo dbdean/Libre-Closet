@@ -25,6 +25,10 @@ import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import { SharePermission } from '../dal/entity/wardrobe-share.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  WARDROBE_PREFS_COOKIE,
+  buildWardrobePrefsRedirectUrl,
+} from './wardrobe-prefs.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('wardrobe')
@@ -48,13 +52,23 @@ export class WardrobeController {
   }
 
   @Get()
-  @Render('wardrobe/index')
   async index(
     @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
     @Query() query: SearchGarmentDto,
     @Query('ownerId') ownerId: string | undefined,
     @I18n() i18n: I18nContext,
   ) {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    const redirectUrl = buildWardrobePrefsRedirectUrl(
+      query,
+      ownerId,
+      cookies?.[WARDROBE_PREFS_COOKIE],
+    );
+    if (redirectUrl) {
+      return reply.redirect(redirectUrl, 302);
+    }
+
     const userId = this.userId(req);
     let viewOwner: number | undefined;
     let sharedWardrobes: any[] = [];
@@ -93,7 +107,10 @@ export class WardrobeController {
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
     }));
-    return {
+    const locals = (reply as any).locals ?? {};
+    return reply.view('wardrobe/index', {
+      layout: 'layout',
+      ...locals,
       garments,
       availableCategories,
       colors: this.colorOptions(i18n),
@@ -106,7 +123,7 @@ export class WardrobeController {
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
       canEdit,
-    };
+    });
   }
 
   @Get('new')

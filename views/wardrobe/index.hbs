@@ -231,10 +231,61 @@
 
 <script>
   (function () {
+    const PREFS_COOKIE_NAME = 'lc_wardrobe_prefs';
     const FILTER_KEYS = ['keyword', 'category', 'color', 'size', 'archived'];
     const params = new URLSearchParams(window.location.search);
     const ownerScope = params.get('ownerId') || 'self';
     const FILTER_STORAGE_KEY = `wardrobeFilters:${ownerScope}`;
+
+    function readPrefsCookie() {
+      try {
+        const match = document.cookie.match(/(?:^|;\s*)lc_wardrobe_prefs=([^;]*)/);
+        if (!match) return {};
+        const parsed = JSON.parse(decodeURIComponent(match[1]));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function writePrefsCookie(prefs) {
+      try {
+        const encoded = encodeURIComponent(JSON.stringify(prefs));
+        document.cookie = `${PREFS_COOKIE_NAME}=${encoded}; path=/; max-age=31536000; SameSite=Lax`;
+      } catch (_) {}
+    }
+
+    function compactFilters(state) {
+      const out = {};
+      for (const key of FILTER_KEYS) {
+        if (typeof state[key] === 'string' && state[key]) out[key] = state[key];
+      }
+      return out;
+    }
+
+    function saveFilterPref(state) {
+      try {
+        localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (!prefs.filters || typeof prefs.filters !== 'object') prefs.filters = {};
+      const compacted = compactFilters(state);
+      if (JSON.stringify(prefs.filters[ownerScope]) !== JSON.stringify(compacted)) {
+        prefs.filters[ownerScope] = compacted;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    function clearFilterPref() {
+      try {
+        localStorage.removeItem(FILTER_STORAGE_KEY);
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (prefs.filters && typeof prefs.filters === 'object' && ownerScope in prefs.filters) {
+        delete prefs.filters[ownerScope];
+        writePrefsCookie(prefs);
+      }
+    }
 
     document.addEventListener('click', (e) => {
       const chip = e.target.closest('a.badge[href^="/wardrobe"]');
@@ -243,10 +294,10 @@
         const nextParams = new URL(chip.href, window.location.origin).searchParams;
         const stillHasFilter = FILTER_KEYS.some((k) => nextParams.getAll(k).some(Boolean));
         if (!stillHasFilter) {
-          localStorage.removeItem(FILTER_STORAGE_KEY);
+          clearFilterPref();
         }
       } catch (_) {}
-    });
+    }, true);
 
     const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
     try {
@@ -259,9 +310,9 @@
           if (val) hasActiveFilter = true;
         }
         if (hasActiveFilter) {
-          localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+          saveFilterPref(state);
         } else {
-          localStorage.removeItem(FILTER_STORAGE_KEY);
+          clearFilterPref();
         }
       } else {
         const rawSaved = localStorage.getItem(FILTER_STORAGE_KEY);
@@ -277,6 +328,7 @@
             }
           }
           if (redirectNeeded) {
+            saveFilterPref(saved);
             window.location.replace(window.location.pathname + '?' + params.toString());
           }
         }
