@@ -154,6 +154,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      cost?: string;
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -185,6 +186,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        cost: body.cost,
       },
       viewOwner ?? userId,
     );
@@ -225,8 +227,31 @@ export class WardrobeController {
       canClone = false;
     }
 
+    const wearOwnerId =
+      userId != null
+        ? viewOwner != null && viewOwner !== userId
+          ? viewOwner
+          : userId
+        : undefined;
+    const wearCount =
+      garment.cost != null
+        ? await this.garmentService.getGarmentWearCount(id, wearOwnerId)
+        : 0;
+    const costLabel =
+      garment.cost != null
+        ? this.garmentService.formatCost(garment.cost)
+        : undefined;
+    const costPerWearLabel =
+      garment.cost != null
+        ? wearCount > 0
+          ? `${this.garmentService.formatCost(garment.cost / wearCount)} (${wearCount} ${wearCount === 1 ? 'wear' : 'wears'})`
+          : '— (never worn)'
+        : undefined;
+
     return {
       garment,
+      costLabel,
+      costPerWearLabel,
       categoryLabel: this.garmentService.resolveCategoryLabel(
         garment.category,
         i18n,
@@ -370,6 +395,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      cost?: string;
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -394,6 +420,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        cost: body.cost,
       },
       viewOwner ?? userId,
       userId,

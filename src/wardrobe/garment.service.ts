@@ -133,6 +133,13 @@ export class GarmentService {
           ? this.formatWearCount(stat?.count ?? 0)
           : this.formatLastWorn(stat?.lastWornMs);
       }
+    } else if (dto.sort === 'cost_desc' || dto.sort === 'cost_asc') {
+      this.sortByCost(garments, dto.sort === 'cost_desc' ? -1 : 1);
+    } else if (dto.sort === 'cpw_desc' || dto.sort === 'cpw_asc') {
+      const wearStats = await this.getGarmentWearStats(
+        userId != null ? (viewOwner != null && viewOwner !== userId ? viewOwner : userId) : undefined,
+      );
+      this.sortByCostPerWear(garments, wearStats, dto.sort === 'cpw_desc' ? -1 : 1);
     } else if (dto.sort === 'brand_asc') {
       for (const g of garments) {
         (g as Garment & { sortLabel?: string }).sortLabel = g.brand?.trim() || 'No brand';
@@ -163,6 +170,87 @@ export class GarmentService {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+    });
+  }
+
+  formatCost(cost: number): string {
+    return `$${cost.toFixed(2)}`;
+  }
+
+  parseCost(raw: unknown): number | undefined {
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw === 'string' && raw.trim() === '') return undefined;
+    const parsed = typeof raw === 'number' ? raw : Number(String(raw).trim());
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new BadRequestException('Cost must be a non-negative number');
+    }
+    return Math.round(parsed * 100) / 100;
+  }
+
+  private sortByCost(garments: Garment[], dir: 1 | -1): void {
+    garments.sort((a, b) => {
+      const aHas = a.cost != null;
+      const bHas = b.cost != null;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (!aHas) return b.id - a.id;
+      const diff = (a.cost! - b.cost!) * dir;
+      return diff !== 0 ? diff : b.id - a.id;
+    });
+    for (const g of garments) {
+      (g as Garment & { sortLabel?: string }).sortLabel =
+        g.cost != null ? this.formatCost(g.cost) : 'No cost';
+    }
+  }
+
+  private sortByCostPerWear(
+    garments: Garment[],
+    wearStats: Map<number, { count: number; lastWornMs: number }>,
+    dir: 1 | -1,
+  ): void {
+    garments.sort((a, b) => {
+      const aHas = a.cost != null;
+      const bHas = b.cost != null;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (!aHas) return b.id - a.id;
+
+      const aWears = wearStats.get(a.id)?.count ?? 0;
+      const bWears = wearStats.get(b.id)?.count ?? 0;
+      const aWorn = aWears > 0;
+      const bWorn = bWears > 0;
+      if (aWorn !== bWorn) {
+        // Unworn items with a cost have highest effective CPW: first for desc, last for asc.
+        return (aWorn ? -1 : 1) * dir;
+      }
+      if (!aWorn) {
+        const costDiff = (a.cost! - b.cost!) * dir;
+        return costDiff !== 0 ? costDiff : b.id - a.id;
+      }
+      const diff = (a.cost! / aWears - b.cost! / bWears) * dir;
+      return diff !== 0 ? diff : b.id - a.id;
+    });
+    for (const g of garments) {
+      const labelTarget = g as Garment & { sortLabel?: string };
+      if (g.cost == null) {
+        labelTarget.sortLabel = 'No cost';
+        continue;
+      }
+      const wears = wearStats.get(g.id)?.count ?? 0;
+      labelTarget.sortLabel =
+        wears > 0
+          ? `${this.formatCost(g.cost / wears)}/wear`
+          : `${this.formatCost(g.cost)} · Never worn`;
+    }
+  }
+
+  async getGarmentWearCount(
+    garmentId: number,
+    ownerId?: number,
+  ): Promise<number> {
+    const ownerFilter = ownerId != null ? { owner: { id: ownerId } } : { owner: null };
+    return this.calendarRepository.count({
+      ...ownerFilter,
+      wornAt: { $ne: null },
+      outfit: { garments: { id: garmentId } },
     });
   }
 
@@ -263,6 +351,7 @@ export class GarmentService {
       notes: dto.notes,
       washingDetails: dto.washingDetails,
       dateAquired: dto.dateAquired ? new Date(dto.dateAquired) : undefined,
+      cost: this.parseCost(dto.cost),
       photo: photo ?? undefined,
     });
 
@@ -423,6 +512,7 @@ export class GarmentService {
       garment.dateAquired = dto.dateAquired
         ? new Date(dto.dateAquired)
         : undefined;
+    if ('cost' in dto) garment.cost = this.parseCost(dto.cost);
 
     await this.garmentRepository.getEntityManager().flush();
     return garment;
