@@ -39,7 +39,11 @@
       </figure>
       <div class="card-body p-3">
         <h2 class="card-title text-sm">{{this.name}}</h2>
+        {{#if this.sortLabel}}
+        <p class="text-xs text-base-content/60">{{this.sortLabel}}</p>
+        {{else}}
         <p class="text-xs text-base-content/60 capitalize">{{this.category}}</p>
+        {{/if}}
       </div>
     </a>
     {{/each}}
@@ -71,29 +75,48 @@
     </button>
 
     {{#if search.category}}
-    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{search.category}} &times;
     </a>
     {{/if}}
     {{#if search.color}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{searchColorLabel}} &times;
     </a>
     {{/if}}
     {{#if search.size}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
       {{search.size}} &times;
     </a>
     {{/if}}
     {{#if search.archived}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{t 'lang.ARCHIVED'}} &times;
     </a>
     {{/if}}
+
+    <label class="btn btn-ghost btn-xs gap-1 px-2 ml-auto font-normal shrink-0">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+      </svg>
+      <select id="wardrobe-sort" name="sort" form="search-form" aria-label="Sort order"
+        class="bg-transparent border-0 focus:outline-none text-xs font-medium cursor-pointer pr-1 max-w-[10.5rem] truncate">
+        <option value="acquired_desc" {{#ifEquals search.sort 'acquired_desc'}}selected{{/ifEquals}}>Date Acquired (Newest)</option>
+        <option value="acquired_asc" {{#ifEquals search.sort 'acquired_asc'}}selected{{/ifEquals}}>Date Acquired (Oldest)</option>
+        <option value="most_worn" {{#ifEquals search.sort 'most_worn'}}selected{{/ifEquals}}>Most Worn</option>
+        <option value="least_worn" {{#ifEquals search.sort 'least_worn'}}selected{{/ifEquals}}>Least Worn</option>
+        <option value="last_worn_desc" {{#ifEquals search.sort 'last_worn_desc'}}selected{{/ifEquals}}>Most Recently Worn</option>
+        <option value="last_worn_asc" {{#ifEquals search.sort 'last_worn_asc'}}selected{{/ifEquals}}>Least Recently Worn</option>
+        <option value="name_asc" {{#ifEquals search.sort 'name_asc'}}selected{{/ifEquals}}>Name (A–Z)</option>
+        <option value="name_desc" {{#ifEquals search.sort 'name_desc'}}selected{{/ifEquals}}>Name (Z–A)</option>
+        <option value="brand_asc" {{#ifEquals search.sort 'brand_asc'}}selected{{/ifEquals}}>Brand (A–Z)</option>
+        <option value="category" {{#ifEquals search.sort 'category'}}selected{{/ifEquals}}>Category</option>
+      </select>
+    </label>
   </div>
 
   {{!-- Search input row --}}
@@ -228,3 +251,36 @@
 </dialog>
 
 {{>dock}}
+
+<script>
+  (function () {
+    const STORAGE_KEY = 'wardrobeSort';
+    const sortSelect = document.getElementById('wardrobe-sort');
+    if (!sortSelect) return;
+
+    const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
+    const params = new URLSearchParams(window.location.search);
+    const urlSort = params.get('sort');
+
+    try {
+      if (urlSort && validValues.has(urlSort)) {
+        localStorage.setItem(STORAGE_KEY, urlSort);
+      } else if (!params.has('sort')) {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved && validValues.has(saved) && saved !== sortSelect.value) {
+          sortSelect.value = saved;
+          params.set('sort', saved);
+          window.location.replace(window.location.pathname + '?' + params.toString());
+          return;
+        }
+      }
+    } catch (_) {}
+
+    sortSelect.addEventListener('change', () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, sortSelect.value);
+      } catch (_) {}
+      sortSelect.form?.submit();
+    });
+  })();
+</script>

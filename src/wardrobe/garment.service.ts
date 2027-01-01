@@ -11,6 +11,7 @@ import {
 import { I18nContext } from 'nestjs-i18n';
 import { Garment } from '../dal/entity/garment.entity';
 import { File } from '../dal/entity/file.entity';
+import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { User } from '../dal/entity/user.entity';
 import { FileService } from '../file/file-service.abstract';
 import { MultipartFile } from '@fastify/multipart';
@@ -41,6 +42,8 @@ export class GarmentService {
   constructor(
     @InjectRepository(Garment)
     private readonly garmentRepository: EntityRepository<Garment>,
+    @InjectRepository(OutfitCalendar)
+    private readonly calendarRepository: EntityRepository<OutfitCalendar>,
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
     private readonly fileService: FileService,
@@ -94,23 +97,117 @@ export class GarmentService {
         : {}),
     };
 
-    if (userId != null) {
-      if (viewOwner != null && viewOwner !== userId) {
-        return this.garmentRepository.find(
-          { owner: { id: viewOwner }, ...searchConditions },
-          { populate: ['photo'], orderBy: { id: 'DESC' } },
-        );
-      }
-      return this.garmentRepository.find(
-        { owner: { id: userId }, ...searchConditions },
-        { populate: ['photo'], orderBy: { id: 'DESC' } },
-      );
-    }
-    // AUTH_ENABLED=false: only return garments that belong to no user
-    return this.garmentRepository.find(
-      { owner: null, ...searchConditions },
-      { populate: ['photo'], orderBy: { id: 'DESC' } },
+    const ownerCondition: FilterQuery<Garment> =
+      userId != null
+        ? { owner: { id: viewOwner != null && viewOwner !== userId ? viewOwner : userId } }
+        : { owner: null };
+
+    const orderBy = this.resolveOrderBy(dto.sort);
+    const garments = await this.garmentRepository.find(
+      { ...ownerCondition, ...searchConditions },
+      { populate: ['photo'], orderBy },
     );
+
+    if (
+      dto.sort === 'most_worn' ||
+      dto.sort === 'least_worn' ||
+      dto.sort === 'last_worn_desc' ||
+      dto.sort === 'last_worn_asc'
+    ) {
+      const wearStats = await this.getGarmentWearStats(
+        userId != null ? (viewOwner != null && viewOwner !== userId ? viewOwner : userId) : undefined,
+      );
+      const isCount = dto.sort === 'most_worn' || dto.sort === 'least_worn';
+      const dir = dto.sort === 'most_worn' || dto.sort === 'last_worn_desc' ? -1 : 1;
+      garments.sort((a, b) => {
+        const aStat = wearStats.get(a.id);
+        const bStat = wearStats.get(b.id);
+        const aVal = isCount ? (aStat?.count ?? 0) : (aStat?.lastWornMs ?? 0);
+        const bVal = isCount ? (bStat?.count ?? 0) : (bStat?.lastWornMs ?? 0);
+        const diff = aVal - bVal;
+        return diff !== 0 ? diff * dir : b.id - a.id;
+      });
+      for (const g of garments) {
+        const stat = wearStats.get(g.id);
+        (g as Garment & { sortLabel?: string }).sortLabel = isCount
+          ? this.formatWearCount(stat?.count ?? 0)
+          : this.formatLastWorn(stat?.lastWornMs);
+      }
+    } else if (dto.sort === 'brand_asc') {
+      for (const g of garments) {
+        (g as Garment & { sortLabel?: string }).sortLabel = g.brand?.trim() || 'No brand';
+      }
+    } else if (!dto.sort || dto.sort === 'acquired_desc' || dto.sort === 'acquired_asc') {
+      for (const g of garments) {
+        (g as Garment & { sortLabel?: string }).sortLabel = g.dateAquired
+          ? `Acquired ${this.formatShortDate(g.dateAquired)}`
+          : 'No purchase date';
+      }
+    }
+
+    return garments;
+  }
+
+  private formatWearCount(count: number): string {
+    if (count === 0) return 'Never worn';
+    return count === 1 ? '1 wear' : `${count} wears`;
+  }
+
+  private formatLastWorn(ms?: number): string {
+    if (!ms) return 'Never worn';
+    return `Worn ${this.formatShortDate(new Date(ms))}`;
+  }
+
+  private formatShortDate(date: Date): string {
+    return date.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  private resolveOrderBy(sort?: string): Record<string, 'ASC' | 'DESC'> {
+    switch (sort) {
+      case 'acquired_asc':
+        return { dateAquired: 'ASC', id: 'DESC' };
+      case 'name_asc':
+        return { name: 'ASC', id: 'DESC' };
+      case 'name_desc':
+        return { name: 'DESC', id: 'DESC' };
+      case 'brand_asc':
+        return { brand: 'ASC', name: 'ASC', id: 'DESC' };
+      case 'category':
+        return { category: 'ASC', name: 'ASC', id: 'DESC' };
+      case 'acquired_desc':
+      default:
+        return { dateAquired: 'DESC', id: 'DESC' };
+    }
+  }
+
+  private async getGarmentWearStats(
+    ownerId?: number,
+  ): Promise<Map<number, { count: number; lastWornMs: number }>> {
+    const ownerFilter = ownerId != null ? { owner: { id: ownerId } } : { owner: null };
+    const entries = await this.calendarRepository.find(
+      { ...ownerFilter, wornAt: { $ne: null } },
+      { populate: ['outfit.garments'] },
+    );
+    const stats = new Map<number, { count: number; lastWornMs: number }>();
+    for (const entry of entries) {
+      const outfit = entry.outfit?.getEntity();
+      if (!outfit || !entry.wornAt) continue;
+      const wornMs = entry.wornAt.getTime();
+      for (const garment of outfit.garments.getItems()) {
+        const prev = stats.get(garment.id);
+        if (prev) {
+          prev.count += 1;
+          if (wornMs > prev.lastWornMs) prev.lastWornMs = wornMs;
+        } else {
+          stats.set(garment.id, { count: 1, lastWornMs: wornMs });
+        }
+      }
+    }
+    return stats;
   }
 
   async findOne(
