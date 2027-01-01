@@ -13,7 +13,6 @@ import { Garment } from '../dal/entity/garment.entity';
 import { File } from '../dal/entity/file.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { Tag } from '../dal/entity/tag.entity';
->>>>>>> feat/tags
 import { User } from '../dal/entity/user.entity';
 import { FileService } from '../file/file-service.abstract';
 import { MultipartFile } from '@fastify/multipart';
@@ -58,7 +57,6 @@ export class GarmentService {
     private readonly calendarRepository: EntityRepository<OutfitCalendar>,
     @InjectRepository(Tag)
     private readonly tagRepository: EntityRepository<Tag>,
->>>>>>> feat/tags
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
     private readonly fileService: FileService,
@@ -131,25 +129,90 @@ export class GarmentService {
       .join(', ');
   }
 
-  async findAll(
+  private buildFieldFilterConditions(
+    field: 'category' | 'color' | 'size',
+    raw: string | string[] | undefined,
+    nullable: boolean,
+    normalize?: (v: string) => string | undefined,
+  ): FilterQuery<Garment>[] {
+    if (!raw) return [];
+    const items = (Array.isArray(raw) ? raw : [raw])
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const includes: string[] = [];
+    const excludes: string[] = [];
+    let includeNone = false;
+    let excludeNone = false;
+    for (const item of items) {
+      const negated = item.startsWith('!');
+      const rawVal = negated ? item.slice(1).trim() : item;
+      if (!rawVal) continue;
+      if (rawVal === '__none__') {
+        if (negated) excludeNone = true;
+        else includeNone = true;
+        continue;
+      }
+      const val = normalize ? normalize(rawVal) : rawVal;
+      if (!val) continue;
+      if (negated) {
+        excludes.push(val);
+      } else {
+        includes.push(val);
+      }
+    }
+    const conditions: FilterQuery<Garment>[] = [];
+    if (includeNone) {
+      conditions.push({
+        $or: [{ [field]: null }, { [field]: '' }],
+      } as FilterQuery<Garment>);
+    }
+    if (excludeNone) {
+      conditions.push({
+        $and: [{ [field]: { $ne: null } }, { [field]: { $ne: '' } }],
+      } as FilterQuery<Garment>);
+    }
+    if (includes.length === 1) {
+      conditions.push({ [field]: includes[0] } as FilterQuery<Garment>);
+    } else if (includes.length > 1) {
+      conditions.push({ [field]: { $in: includes } } as FilterQuery<Garment>);
+    }
+    if (excludes.length > 0) {
+      if (nullable) {
+        conditions.push({
+          $or: [{ [field]: null }, { [field]: { $nin: excludes } }],
+        } as FilterQuery<Garment>);
+      } else {
+        conditions.push({
+          [field]: { $nin: excludes },
+        } as FilterQuery<Garment>);
+      }
+    }
+    return conditions;
+  }
+
+  private buildSearchWhere(
     userId?: number,
     dto: SearchGarmentDto = {},
     viewOwner?: number,
-  ): Promise<Garment[]> {
-    const normalizedSize = this.normalizeSize(dto.size);
+  ): FilterQuery<Garment> {
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const parsedTags = this.parseTagStrings(dto.tag);
-    const tagAndConditions = buildTagFilterConditions<Garment>(parsedTags);
+    const andConditions: FilterQuery<Garment>[] = [
+      ...this.buildFieldFilterConditions('category', dto.category, false),
+      ...this.buildFieldFilterConditions('color', dto.color, true),
+      ...this.buildFieldFilterConditions('size', dto.size, true, (v) =>
+        this.normalizeSize(v),
+      ),
+      ...buildTagFilterConditions<Garment>(parsedTags),
+    ];
+
     const searchConditions: FilterQuery<Garment> = {
-      ...(dto.category ? { category: dto.category } : {}),
-      ...(dto.color ? { color: dto.color } : {}),
-      ...(normalizedSize ? { size: normalizedSize } : {}),
       ...(validArchiveReason
         ? { archived: true, archiveReason: validArchiveReason }
         : dto.archived !== 'true'
           ? { archived: false }
           : {}),
-      ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
+      ...(andConditions.length > 0 ? { $and: andConditions } : {}),
       ...(dto.keyword
         ? {
             $or: [
@@ -164,12 +227,46 @@ export class GarmentService {
 
     const ownerCondition: FilterQuery<Garment> =
       userId != null
-        ? { owner: { id: viewOwner != null && viewOwner !== userId ? viewOwner : userId } }
+        ? {
+            owner: {
+              id: viewOwner != null && viewOwner !== userId ? viewOwner : userId,
+            },
+          }
         : { owner: null };
 
+    return { ...ownerCondition, ...searchConditions };
+  }
+
+  private keepExcludedValues(raw?: string | string[]): string[] | undefined {
+    if (!raw) return undefined;
+    const items = (Array.isArray(raw) ? raw : [raw])
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith('!'));
+    return items.length > 0 ? items : undefined;
+  }
+
+  private omitIncludedTagsForNamespace(
+    raw: string | string[] | undefined,
+    nsKey: string,
+  ): string[] | undefined {
+    const parsed = this.parseTagStrings(raw);
+    const kept = parsed
+      .filter((t) => t.negated || (t.namespace ?? '').toLowerCase() !== nsKey)
+      .map((t) => {
+        const base = t.namespace ? `${t.namespace}:${t.value}` : t.value;
+        return t.negated ? `!${base}` : base;
+      });
+    return kept.length > 0 ? kept : undefined;
+  }
+
+  async findAll(
+    userId?: number,
+    dto: SearchGarmentDto = {},
+    viewOwner?: number,
+  ): Promise<Garment[]> {
     const orderBy = this.resolveOrderBy(dto.sort);
     const garments = await this.garmentRepository.find(
-      { ...ownerCondition, ...searchConditions },
+      this.buildSearchWhere(userId, dto, viewOwner),
       { populate: ['photo', 'tags'], orderBy },
     );
 
@@ -273,6 +370,127 @@ export class GarmentService {
       }
     }
     return stats;
+  }
+
+  /**
+   * Compute available filter values for each facet given the active selection.
+   * Each facet drops its own included values (while keeping its excluded values
+   * and all other active filters) so the user can switch between compatible values.
+   */
+  async findAvailableFiltersForQuery(
+    userId?: number,
+    dto: SearchGarmentDto = {},
+    viewOwner?: number,
+  ): Promise<{
+    categories: string[];
+    colors: string[];
+    hasNoColor: boolean;
+    sizes: string[];
+    hasNoSize: boolean;
+    availableTags: string[];
+    noneTagNamespaces: string[];
+    archiveReasons: string[];
+  }> {
+    const queryCache = new Map<string, Promise<Garment[]>>();
+    const fetchForDto = (facetDto: SearchGarmentDto): Promise<Garment[]> => {
+      const key = JSON.stringify([
+        facetDto.keyword ?? '',
+        facetDto.archived ?? '',
+        facetDto.archiveReason ?? '',
+        facetDto.category ?? '',
+        facetDto.color ?? '',
+        facetDto.size ?? '',
+        facetDto.tag ?? '',
+      ]);
+      let promise = queryCache.get(key);
+      if (!promise) {
+        promise = this.garmentRepository.find(
+          this.buildSearchWhere(userId, facetDto, viewOwner),
+          { populate: ['tags'] },
+        );
+        queryCache.set(key, promise);
+      }
+      return promise;
+    };
+
+    const ownerId =
+      userId != null
+        ? viewOwner != null && viewOwner !== userId
+          ? viewOwner
+          : userId
+        : undefined;
+    const allTags = await this.tagRepository.find(
+      ownerId != null ? { owner: { id: ownerId } } : { owner: null },
+    );
+    const namespaces = [...new Set(allTags.map((t) => t.namespace ?? ''))];
+
+    const [
+      catGarments,
+      colorGarments,
+      sizeGarments,
+      archiveGarments,
+      ...nsGarmentLists
+    ] = await Promise.all([
+      fetchForDto({ ...dto, category: this.keepExcludedValues(dto.category) }),
+      fetchForDto({ ...dto, color: this.keepExcludedValues(dto.color) }),
+      fetchForDto({ ...dto, size: this.keepExcludedValues(dto.size) }),
+      fetchForDto({ ...dto, archived: 'true', archiveReason: undefined }),
+      ...namespaces.map((ns) =>
+        fetchForDto({
+          ...dto,
+          tag: this.omitIncludedTagsForNamespace(dto.tag, ns.toLowerCase()),
+        }),
+      ),
+    ]);
+
+    const categories = [...new Set(catGarments.map((g) => g.category).filter(Boolean))];
+    const colors = [
+      ...new Set(colorGarments.map((g) => g.color).filter((c): c is string => Boolean(c))),
+    ];
+    const hasNoColor = colorGarments.some((g) => !g.color);
+    const sizes = [
+      ...new Set(sizeGarments.map((g) => g.size).filter((s): s is string => Boolean(s))),
+    ];
+    const hasNoSize = sizeGarments.some((g) => !g.size);
+    const archiveReasons = [
+      ...new Set(
+        archiveGarments
+          .map((g) => g.archiveReason)
+          .filter((r): r is string => Boolean(r)),
+      ),
+    ];
+
+    const availableTagsSet = new Set<string>();
+    const noneTagNamespaces: string[] = [];
+    namespaces.forEach((ns, idx) => {
+      const nsKey = ns.toLowerCase();
+      const garmentsForNs = nsGarmentLists[idx];
+      let hasNone = false;
+      for (const g of garmentsForNs) {
+        let hasTagInNs = false;
+        for (const t of g.tags.getItems()) {
+          if ((t.namespace ?? '').toLowerCase() === nsKey) {
+            hasTagInNs = true;
+            availableTagsSet.add(t.namespace ? `${t.namespace}:${t.value}` : t.value);
+          }
+        }
+        if (!hasTagInNs) hasNone = true;
+      }
+      if (hasNone) {
+        noneTagNamespaces.push(ns || '__other__');
+      }
+    });
+
+    return {
+      categories,
+      colors,
+      hasNoColor,
+      sizes,
+      hasNoSize,
+      availableTags: [...availableTagsSet],
+      noneTagNamespaces,
+      archiveReasons,
+    };
   }
 
   async findOne(
@@ -422,13 +640,24 @@ export class GarmentService {
       populate: ['tags'],
     });
 
-    const brands = [
-      ...new Set(garments.map((g) => g.brand).filter(Boolean) as string[]),
-    ].sort();
-    const allSizes = [
-      ...new Set(garments.map((g) => g.size).filter(Boolean) as string[]),
-    ];
-    const sizes = allSizes.sort((a, b) => {
+    const countBy = (values: (string | undefined)[]) => {
+      const counts = new Map<string, number>();
+      for (const v of values) {
+        if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      return counts;
+    };
+
+    const brandCounts = countBy(garments.map((g) => g.brand));
+    const brands = [...brandCounts.keys()].sort(
+      (a, b) =>
+        brandCounts.get(b)! - brandCounts.get(a)! || a.localeCompare(b),
+    );
+
+    const sizeCounts = countBy(garments.map((g) => g.size));
+    const sizes = [...sizeCounts.keys()].sort((a, b) => {
+      const countDiff = sizeCounts.get(b)! - sizeCounts.get(a)!;
+      if (countDiff !== 0) return countDiff;
       const ai = CANONICAL_SIZES.indexOf(a);
       const bi = CANONICAL_SIZES.indexOf(b);
       if (ai === -1 && bi === -1) return a.localeCompare(b);
@@ -437,9 +666,11 @@ export class GarmentService {
       return ai - bi;
     });
 
-    const categories = [
-      ...new Set(garments.map((g) => g.category).filter(Boolean)),
-    ].sort();
+    const categoryCounts = countBy(garments.map((g) => g.category));
+    const categories = [...categoryCounts.keys()].sort(
+      (a, b) =>
+        categoryCounts.get(b)! - categoryCounts.get(a)! || a.localeCompare(b),
+    );
 
     const tagGroups = groupTags(garments.flatMap((g) => g.tags.getItems()));
 

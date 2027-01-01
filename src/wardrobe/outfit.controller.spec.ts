@@ -15,6 +15,7 @@ describe('OutfitController', () => {
   };
   let garmentService: {
     findAll: jest.Mock;
+    findAllTagGroups: jest.Mock;
     resolveCategoryLabel: jest.Mock;
     resolveColorLabel: jest.Mock;
     resolveColorLabels: jest.Mock;
@@ -36,6 +37,7 @@ describe('OutfitController', () => {
     };
     garmentService = {
       findAll: jest.fn().mockResolvedValue([]),
+      findAllTagGroups: jest.fn().mockResolvedValue([]),
       resolveCategoryLabel: jest.fn((c) => c),
       resolveColorLabel: jest.fn((c) => c),
       resolveColorLabels: jest.fn((c) => c ?? ''),

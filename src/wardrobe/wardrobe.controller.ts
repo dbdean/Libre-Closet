@@ -87,10 +87,64 @@ export class WardrobeController {
       }
     }
 
-    const [garments, filters] = await Promise.all([
+    const [garments, filters, initialAvailableFilters] = await Promise.all([
       this.garmentService.findAll(userId, query, viewOwner),
       this.garmentService.findAvailableFilters(viewOwner ?? userId),
+      this.garmentService.findAvailableFiltersForQuery(
+        userId,
+        query,
+        viewOwner,
+      ),
     ]);
+    const buildValueChips = (
+      field: 'category' | 'color' | 'size',
+      raw: string | string[] | undefined,
+      labelFn: (v: string) => string,
+    ) => {
+      const items = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return items.map((item, idx) => {
+        const negated = item.startsWith('!');
+        const val = negated ? item.slice(1).trim() : item;
+        const params = new URLSearchParams();
+        if (query.keyword) params.set('keyword', query.keyword);
+        if (query.archived) params.set('archived', query.archived);
+        if (viewOwner) params.set('ownerId', String(viewOwner));
+        for (const [k, v] of [
+          ['category', query.category],
+          ['color', query.color],
+          ['size', query.size],
+        ] as const) {
+          const list = Array.isArray(v) ? v : v ? [v] : [];
+          list.forEach((entry, entryIdx) => {
+            if (k === field && entryIdx === idx) return;
+            if (entry.trim()) params.append(k, entry.trim());
+          });
+        }
+        const qs = params.toString();
+        return {
+          raw: item,
+          value: val,
+          label: labelFn(val),
+          negated,
+          removeUrl: qs ? `/wardrobe?${qs}` : '/wardrobe',
+        };
+      });
+    };
+
+    const activeCategoryChips = buildValueChips('category', query.category, (v) =>
+      this.garmentService.resolveCategoryLabel(v, i18n),
+    );
+    const activeColorChips = buildValueChips('color', query.color, (v) =>
+      v === '__none__'
+        ? 'color: None'
+        : this.garmentService.resolveColorLabel(v, i18n),
+    );
+    const activeSizeChips = buildValueChips('size', query.size, (v) =>
+      v === '__none__' ? 'size: None' : v,
+    );
+
     const availableCategories = filters.categories.map((value) => ({
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
@@ -143,19 +197,48 @@ export class WardrobeController {
       colors: this.colorOptions(i18n),
       colorValues: Object.values(GarmentColor),
       availableSizes: filters.sizes,
+      initialAvailableFilters,
       archiveReasons,
       activeArchiveReasonLabel,
       tagGroups: filters.tagGroups,
       activeTags,
       activeTagKeys: activeTags.map((t) => t.raw),
       search: query,
-      searchColorLabel: query.color
-        ? this.garmentService.resolveColorLabel(query.color, i18n)
-        : null,
+      activeCategoryChips,
+      activeColorChips,
+      activeSizeChips,
+      activeFilterKeys: {
+        category: activeCategoryChips.map((c) => c.raw),
+        color: activeColorChips.map((c) => c.raw),
+        size: activeSizeChips.map((c) => c.raw),
+      },
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
       canEdit,
     };
+  }
+
+  @Get('filters')
+  async availableFilters(
+    @Req() req: FastifyRequest,
+    @Query() query: SearchGarmentDto,
+    @Query('ownerId') ownerId: string | undefined,
+  ) {
+    const userId = this.userId(req);
+    let viewOwner: number | undefined;
+    if (ownerId && userId != null) {
+      const parsed = parseInt(ownerId, 10);
+      if (parsed !== userId) {
+        const canView = await this.shareService.canView(userId, parsed);
+        if (!canView) throw new ForbiddenException();
+        viewOwner = parsed;
+      }
+    }
+    return this.garmentService.findAvailableFiltersForQuery(
+      userId,
+      query,
+      viewOwner,
+    );
   }
 
   @Get('new')

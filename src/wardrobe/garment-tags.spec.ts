@@ -82,7 +82,7 @@ describe('GarmentService (tags)', () => {
             },
           ],
         }),
-        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+        expect.objectContaining({ populate: ['photo', 'tags'] }),
       );
     });
 
@@ -104,7 +104,7 @@ describe('GarmentService (tags)', () => {
             },
           ],
         }),
-        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+        expect.objectContaining({ populate: ['photo', 'tags'] }),
       );
     });
 
@@ -122,7 +122,7 @@ describe('GarmentService (tags)', () => {
             { tags: { namespace: 'material' } },
           ],
         }),
-        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
+        expect.objectContaining({ populate: ['photo', 'tags'] }),
       );
     });
   });

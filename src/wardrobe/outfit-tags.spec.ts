@@ -54,7 +54,7 @@ describe('OutfitService (tags)', () => {
 
   describe('findAll', () => {
     it('builds OR within the same namespace and AND across namespaces', async () => {
-      await service.findAll(1, {
+      await service.findAll(1, undefined, {
         tag: ['occasion:work', 'season:spring', 'season:summer'],
       });
 
@@ -71,7 +71,7 @@ describe('OutfitService (tags)', () => {
             },
           ],
         }),
-        { populate: ['garments', 'garments.photo', 'tags'] },
+        expect.objectContaining({ populate: ['garments', 'garments.photo', 'tags'] }),
       );
     });
   });
