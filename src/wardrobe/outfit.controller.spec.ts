@@ -16,9 +16,12 @@ describe('OutfitController', () => {
   let garmentService: {
     findAll: jest.Mock;
     findAllTagGroups: jest.Mock;
+    findAvailableFilters: jest.Mock;
+    findAvailableFiltersForQuery: jest.Mock;
     resolveCategoryLabel: jest.Mock;
     resolveColorLabel: jest.Mock;
     resolveColorLabels: jest.Mock;
+    resolveArchiveReasonLabel: jest.Mock;
   };
 
   const mockI18n = {} as I18nContext;
@@ -38,9 +41,26 @@ describe('OutfitController', () => {
     garmentService = {
       findAll: jest.fn().mockResolvedValue([]),
       findAllTagGroups: jest.fn().mockResolvedValue([]),
+      findAvailableFilters: jest.fn().mockResolvedValue({
+        brands: [],
+        sizes: ['Medium'],
+        categories: ['tops', 'bottoms'],
+        tagGroups: [{ namespace: 'season', values: ['summer'] }],
+      }),
+      findAvailableFiltersForQuery: jest.fn().mockResolvedValue({
+        categories: ['tops', 'bottoms'],
+        colors: ['white', 'blue'],
+        hasNoColor: false,
+        sizes: ['Medium'],
+        hasNoSize: false,
+        availableTags: ['season:summer'],
+        noneTagNamespaces: [],
+        archiveReasons: [],
+      }),
       resolveCategoryLabel: jest.fn((c) => c),
       resolveColorLabel: jest.fn((c) => c),
       resolveColorLabels: jest.fn((c) => c ?? ''),
+      resolveArchiveReasonLabel: jest.fn((r) => r),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -75,10 +95,15 @@ describe('OutfitController', () => {
       expect(result.hasGarments).toBe(true);
       expect(result.categoryRows).toEqual([]);
       expect(result.allCategoryRows).toHaveLength(2);
-      expect(result.pickerColors).toEqual([
-        { value: 'blue', label: 'blue' },
-        { value: 'white', label: 'white' },
+      expect(result.availableCategories).toEqual([
+        { value: 'tops', label: 'tops' },
+        { value: 'bottoms', label: 'bottoms' },
       ]);
+      expect(result.availableSizes).toEqual(['Medium']);
+      expect(result.pickerTagGroups).toEqual([
+        { namespace: 'season', values: ['summer'] },
+      ]);
+      expect(result.pickerSearch).toEqual({ sort: 'acquired_desc' });
     });
 
     it('sets hasGarments to false when wardrobe is empty', async () => {
@@ -128,7 +153,7 @@ describe('OutfitController', () => {
   });
 
   describe('garmentPicker', () => {
-    it('passes search and filter params to garmentService.findAll', async () => {
+    it('passes search, filter, and sort params to garmentService.findAll', async () => {
       garmentService.findAll.mockResolvedValue([
         {
           id: 5,
@@ -136,6 +161,9 @@ describe('OutfitController', () => {
           category: 'tops',
           brand: 'Uniqlo',
           color: 'white',
+          sortLabel: '3 wears',
+          archived: true,
+          archiveReason: 'in_storage',
           photo: { fileName: 'abc.webp' },
         },
       ]);
@@ -144,9 +172,16 @@ describe('OutfitController', () => {
       } as unknown as FastifyReply;
 
       await controller.garmentPicker(
-        ' linen ',
-        'tops',
-        'white',
+        {
+          keyword: ' linen ',
+          category: 'tops',
+          color: '!black',
+          size: 'Medium',
+          tag: ['season:summer'],
+          archived: 'true',
+          archiveReason: 'in_storage',
+          sort: 'most_worn',
+        },
         mockReq,
         reply,
         mockI18n,
@@ -155,7 +190,12 @@ describe('OutfitController', () => {
       expect(garmentService.findAll).toHaveBeenCalledWith(1, {
         keyword: 'linen',
         category: 'tops',
-        color: 'white',
+        color: '!black',
+        size: 'Medium',
+        tag: ['season:summer'],
+        archived: 'true',
+        archiveReason: 'in_storage',
+        sort: 'most_worn',
       });
       expect(reply.viewPartial).toHaveBeenCalledWith(
         'partials/outfit_garment_picker',
@@ -167,6 +207,9 @@ describe('OutfitController', () => {
               category: 'tops',
               categoryLabel: 'tops',
               brand: 'Uniqlo',
+              sortLabel: '3 wears',
+              archived: true,
+              archiveReasonLabel: 'in_storage',
               colorLabel: 'white',
               photo: '/file/nobg/abc.webp',
             },
