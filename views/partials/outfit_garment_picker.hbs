@@ -1,9 +1,10 @@
+<p class="text-xs text-base-content/60 mb-2">{{garments.length}} {{t 'lang.RESULTS'}}</p>
 {{#if garments.length}}
 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
   {{#each garments}}
   <button
     type="button"
-    class="card bg-base-200/60 hover:bg-base-200 border border-base-300/60 hover:border-primary text-left transition-colors overflow-hidden cursor-pointer"
+    class="card bg-base-200/60 hover:bg-base-200 border border-base-300/60 hover:border-primary text-left transition-colors overflow-hidden cursor-pointer {{#if this.archived}}opacity-50{{/if}}"
     data-category="{{this.category}}"
     data-garment-id="{{this.id}}"
     data-garment-name="{{this.name}}"
@@ -54,7 +55,16 @@
     </figure>
     <div class="p-2 flex flex-col gap-0.5 min-w-0">
       <span class="text-xs font-medium truncate">{{this.name}}</span>
+      {{#if this.sortLabel}}
+      <span class="text-[11px] text-base-content/60 truncate">{{this.sortLabel}}</span>
+      {{else}}
       <span class="text-[11px] text-base-content/60 truncate capitalize">{{this.categoryLabel}}{{#if this.brand}} · {{this.brand}}{{/if}}</span>
+      {{/if}}
+      {{#if this.archived}}
+      <span class="badge badge-warning badge-xs mt-0.5">
+        {{#if this.archiveReasonLabel}}{{this.archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+      </span>
+      {{/if}}
     </div>
   </button>
   {{/each}}

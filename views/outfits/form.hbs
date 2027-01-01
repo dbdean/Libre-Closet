@@ -208,66 +208,40 @@
         </form>
       </div>
 
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="open-filter-modal-btn" _="on click call #filter-modal.showModal()"
+          class="btn btn-ghost btn-xs gap-1">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+          </svg>
+          {{t 'lang.FILTERS'}}
+        </button>
+
+        <div id="picker-active-chips" class="contents"></div>
+
+        {{> garmentSortSelect id="picker-sort" formId="picker-filter-form" selectedSort=pickerSearch.sort labelClass="ml-auto" selectClass="picker-filter"}}
+      </div>
       <form
         id="picker-filter-form"
         hx-get="/outfits/garment-picker"
         hx-target="#picker-results"
         hx-select="unset"
         hx-swap="innerHTML"
-        hx-trigger="pickerOpen, input changed delay:200ms from:#picker-keyword, change from:.picker-filter"
-        class="flex flex-col gap-2"
+        hx-boost="false"
+        hx-trigger="pickerOpen, pickerFilterChange, input changed delay:200ms from:#picker-keyword, change from:.picker-filter, submit"
+        class="flex gap-2"
       >
-        <input type="hidden" id="picker-category-input" name="category" value="" class="picker-filter" />
-        <div class="flex gap-2">
-          <input
-            type="search"
-            id="picker-keyword"
-            name="keyword"
-            class="input input-bordered input-sm flex-1"
-            placeholder="{{t 'lang.SEARCH_GARMENTS'}}"
-            autocomplete="off"
-          />
-          {{#if pickerColors.length}}
-          <select name="color" id="picker-color-select" class="picker-filter select select-bordered select-sm max-w-[9rem]">
-            <option value="">{{t 'lang.ALL_COLORS'}}</option>
-            {{#each pickerColors}}
-            <option value="{{this.value}}">{{this.label}}</option>
-            {{/each}}
-          </select>
-          {{/if}}
-        </div>
-        <div id="picker-category-pills" class="flex gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            class="btn btn-xs btn-primary shrink-0 picker-cat-btn"
-            data-category=""
-            _="on click js(me)
-                 document.getElementById('picker-category-input').value = '';
-                 document.querySelectorAll('.picker-cat-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); });
-                 me.classList.remove('btn-ghost');
-                 me.classList.add('btn-primary');
-                 htmx.trigger('#picker-category-input', 'change');
-               end"
-          >
-            {{t 'lang.ALL_CATEGORIES'}}
-          </button>
-          {{#each allCategoryRows}}
-          <button
-            type="button"
-            class="btn btn-xs btn-ghost shrink-0 capitalize picker-cat-btn"
-            data-category="{{this.value}}"
-            _="on click js(me)
-                 document.getElementById('picker-category-input').value = me.dataset.category;
-                 document.querySelectorAll('.picker-cat-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); });
-                 me.classList.remove('btn-ghost');
-                 me.classList.add('btn-primary');
-                 htmx.trigger('#picker-category-input', 'change');
-               end"
-          >
-            {{this.label}} ({{this.garmentCount}})
-          </button>
-          {{/each}}
-        </div>
+        <input type="hidden" name="archived" id="picker-active-archived" value="" />
+        <input type="hidden" name="archiveReason" id="picker-active-archive-reason" value="" />
+        <input
+          type="search"
+          id="picker-keyword"
+          name="keyword"
+          class="input input-bordered input-sm flex-1"
+          placeholder="{{t 'lang.SEARCH_PLACEHOLDER'}}"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.SEARCH'}}</button>
       </form>
 
       <div id="picker-results" class="flex-1 overflow-y-auto min-h-[12rem] pr-1">
@@ -276,14 +250,31 @@
         </div>
       </div>
     </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    <form method="dialog" class="modal-backdrop">
+      <button>close</button>
+    </form>
   </dialog>
+
+  {{> garmentFilterModal availableCategories=availableCategories colors=colors availableSizes=availableSizes tagGroups=pickerTagGroups activeTagKeys=null archiveReasons=archiveReasons search=pickerSearch}}
 
   <script type="module">
     import { wireUpPhotoInput } from '/js/background-removal.js';
     import { initOutfitFlatLay } from '/js/outfit-flatlay.js';
+    import { initGarmentFilters } from '/js/garment-filters.js';
 
     initOutfitFlatLay({ initialItems: {{{initialFlatLayJson}}} });
+
+    initGarmentFilters({
+      formId: 'picker-filter-form',
+      openBtnId: 'open-filter-modal-btn',
+      archivedInputId: 'picker-active-archived',
+      archiveReasonInputId: 'picker-active-archive-reason',
+      chipsContainerId: 'picker-active-chips',
+      initialAvailableFilters: {{{json initialAvailableFilters}}} || null,
+      onApply: () => {
+        htmx.trigger('#picker-filter-form', 'pickerFilterChange');
+      },
+    });
 
     const toggle = document.getElementById('bgRemovalToggle');
     if (toggle) {

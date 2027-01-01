@@ -27,6 +27,9 @@ import {
   buildFlatLayItems,
   getDefaultFlatLayTransform,
 } from './outfit-flatlay.util';
+import { GarmentColor } from './garment-color.enum';
+import { ArchiveReason } from './archive-reason.enum';
+import type { SearchGarmentDto } from './dto/search-garment.dto';
 import {
   buildActiveTagChips,
   formatTagsForView,
@@ -48,24 +51,33 @@ export class OutfitController {
     return (req['user'] as Payload | undefined)?.userId;
   }
 
-  private buildPickerColors(
-    garments: { color?: string }[],
+  private async buildPickerFilterContext(
+    userId: number | undefined,
     i18n: I18nContext,
   ) {
-    const colorSet = new Set<string>();
-    for (const g of garments) {
-      if (!g.color) continue;
-      for (const part of g.color.split(',')) {
-        const trimmed = part.trim();
-        if (trimmed) colorSet.add(trimmed);
-      }
-    }
-    return [...colorSet]
-      .sort((a, b) => a.localeCompare(b))
-      .map((value) => ({
+    const [filters, initialAvailableFilters] = await Promise.all([
+      this.garmentService.findAvailableFilters(userId),
+      this.garmentService.findAvailableFiltersForQuery(userId, {}),
+    ]);
+    return {
+      availableCategories: filters.categories.map((value) => ({
+        value,
+        label: this.garmentService.resolveCategoryLabel(value, i18n),
+      })),
+      colors: (Object.values(GarmentColor) as string[]).map((value) => ({
         value,
         label: this.garmentService.resolveColorLabel(value, i18n),
-      }));
+      })),
+      availableSizes: filters.sizes,
+      pickerTagGroups: filters.tagGroups,
+      archiveReasons: Object.values(ArchiveReason).map((value) => ({
+        value,
+        label:
+          this.garmentService.resolveArchiveReasonLabel(value, i18n) ?? value,
+      })),
+      initialAvailableFilters,
+      pickerSearch: { sort: 'acquired_desc' },
+    };
   }
 
   @Get()
@@ -130,9 +142,10 @@ export class OutfitController {
     @Query('garmentId') garmentId?: string,
   ) {
     const userId = this.userId(req);
-    const [garments, tagGroups] = await Promise.all([
+    const [garments, tagGroups, pickerContext] = await Promise.all([
       this.garmentService.findAll(userId),
       this.garmentService.findAllTagGroups(userId),
+      this.buildPickerFilterContext(userId, i18n),
     ]);
     const parsedGarmentId = garmentId ? Number(garmentId) : NaN;
     const preselectedGarment = Number.isInteger(parsedGarmentId)
@@ -180,9 +193,9 @@ export class OutfitController {
       categoryRows,
       allCategoryRows,
       initialFlatLayJson: JSON.stringify(initialFlatLayItems),
-      pickerColors: this.buildPickerColors(garments, i18n),
       tagGroups,
       outfitTags: [],
+      ...pickerContext,
     };
   }
 
@@ -260,17 +273,14 @@ export class OutfitController {
 
   @Get('garment-picker')
   async garmentPicker(
-    @Query('keyword') keyword: string | undefined,
-    @Query('category') category: string | undefined,
-    @Query('color') color: string | undefined,
+    @Query() query: SearchGarmentDto,
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @I18n() i18n: I18nContext,
   ) {
     const garments = await this.garmentService.findAll(this.userId(req), {
-      keyword: keyword?.trim() || undefined,
-      category: category?.trim() || undefined,
-      color: color?.trim() || undefined,
+      ...query,
+      keyword: query.keyword?.trim() || undefined,
     });
     const items = garments.map((g) => ({
       id: g.id,
@@ -278,6 +288,11 @@ export class OutfitController {
       category: g.category,
       categoryLabel: this.garmentService.resolveCategoryLabel(g.category, i18n),
       brand: g.brand || null,
+      sortLabel: (g as { sortLabel?: string }).sortLabel ?? null,
+      archived: Boolean(g.archived),
+      archiveReasonLabel: g.archiveReason
+        ? this.garmentService.resolveArchiveReasonLabel(g.archiveReason, i18n)
+        : null,
       colorLabel: g.color
         ? this.garmentService.resolveColorLabels(g.color, i18n)
         : null,
@@ -346,10 +361,11 @@ export class OutfitController {
     @Query('returnToWeek') returnToWeek?: string,
   ) {
     const userId = this.userId(req);
-    const [outfit, garments, tagGroups] = await Promise.all([
+    const [outfit, garments, tagGroups, pickerContext] = await Promise.all([
       this.outfitService.findOne(id, userId),
       this.garmentService.findAll(userId),
       this.garmentService.findAllTagGroups(userId),
+      this.buildPickerFilterContext(userId, i18n),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
     const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
@@ -381,7 +397,7 @@ export class OutfitController {
       initialFlatLayJson: JSON.stringify(initialFlatLayItems),
       tagGroups,
       outfitTags,
-      pickerColors: this.buildPickerColors(garments, i18n),
+      ...pickerContext,
     };
   }
 
