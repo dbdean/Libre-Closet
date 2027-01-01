@@ -384,6 +384,15 @@
         <span class="text-base-content/60 text-sm">{{t 'lang.DATE_AQUIRED'}}</span>
         <span class="font-medium">{{formatDate garment.dateAquired}}</span>
       </div>
+      {{/if}} {{#if costLabel}}
+      <div class="flex justify-between">
+        <span class="text-base-content/60 text-sm">{{t 'lang.COST'}}</span>
+        <span class="font-medium">{{costLabel}}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-base-content/60 text-sm">{{t 'lang.COST_PER_WEAR'}}</span>
+        <span class="font-medium">{{costPerWearLabel}}</span>
+      </div>
       {{/if}} {{#if garment.archived}}
       <div class="flex justify-between items-center">
         <span class="text-base-content/60 text-sm">{{t 'lang.ARCHIVE_REASON'}}</span>

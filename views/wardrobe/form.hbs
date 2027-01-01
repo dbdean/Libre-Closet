@@ -130,6 +130,19 @@
     {{/if}}
 
     <div class="form-control">
+      <label class="label"><span class="label-text">{{t 'lang.COST'}}</span></label>
+      <input
+        type="number"
+        name="cost"
+        step="0.01"
+        min="0"
+        class="input input-bordered"
+        value="{{#if garment}}{{garment.cost}}{{/if}}"
+        placeholder="0.00"
+      />
+    </div>
+
+    <div class="form-control">
       <label class="label"><span class="label-text">{{t 'lang.NOTES'}}</span></label>
       <textarea
         name="notes"

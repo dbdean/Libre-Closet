@@ -10,7 +10,11 @@ export type GarmentSort =
   | 'name_asc'
   | 'name_desc'
   | 'brand_asc'
-  | 'category';
+  | 'category'
+  | 'cost_desc'
+  | 'cost_asc'
+  | 'cpw_desc'
+  | 'cpw_asc';
 
 export interface SearchGarmentDto {
   keyword?: string;

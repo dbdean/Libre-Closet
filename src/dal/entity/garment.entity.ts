@@ -42,6 +42,9 @@ export class Garment extends ShareableId {
   @Property({ type: Date, nullable: true })
   public dateAquired?: Date;
 
+  @Property({ type: 'double', nullable: true })
+  public cost?: number;
+
   @Property({ nullable: true })
   public notes?: string;
 
