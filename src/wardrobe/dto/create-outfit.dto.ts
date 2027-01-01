@@ -4,4 +4,5 @@ export interface CreateOutfitDto {
   name?: string;
   notes?: string;
   slots?: OutfitSlot[];
+  tags?: string | string[];
 }

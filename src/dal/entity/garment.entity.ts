@@ -12,6 +12,7 @@ import {
 import { File } from './file.entity';
 import { Outfit } from './outfit.entity';
 import { ShareableId } from './shareableId.entity';
+import { Tag } from './tag.entity';
 import { User } from './user.entity';
 import { GarmentColor } from '../../wardrobe/garment-color.enum';
 import { ArchiveReason } from '../../wardrobe/archive-reason.enum';
@@ -68,4 +69,10 @@ export class Garment extends ShareableId {
 
   @ManyToMany(() => Outfit, (outfit) => outfit.garments)
   public outfits = new Collection<Outfit>(this);
+
+  @ManyToMany(() => Tag, (tag) => tag.garments, {
+    owner: true,
+    pivotTable: 'garment_tags',
+  })
+  public tags = new Collection<Tag>(this);
 }

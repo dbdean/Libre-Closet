@@ -8,5 +8,6 @@ export interface CreateGarmentDto {
   notes?: string;
   washingDetails?: string;
   dateAquired?: string;
+  tags?: string | string[];
   files?: AsyncIterableIterator<MultipartFile>;
 }

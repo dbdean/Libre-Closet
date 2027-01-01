@@ -1,0 +1,132 @@
+{{#each tagGroups}}
+<div class="mb-5" data-tag-filter-group>
+  <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">
+    {{#if this.namespace}}{{this.namespace}}{{else}}{{t 'lang.OTHER_TAGS'}}{{/if}}
+  </h4>
+  <div class="flex flex-wrap gap-2" data-tag-filter-list>
+    <button type="button"
+      class="badge badge-outline cursor-pointer select-none gap-1 italic"
+      data-tag-filter-item
+      data-tag-input-name="{{../inputName}}"
+      data-tag-value="{{#if this.namespace}}{{this.namespace}}:__none__{{else}}__none__{{/if}}"
+      data-tag-label="None"
+      data-filter-state="off">
+      <span data-label-text>None</span>
+    </button>
+    {{#each this.values}}
+    <button type="button"
+      class="badge badge-outline cursor-pointer select-none gap-1"
+      data-tag-filter-item
+      data-tag-input-name="{{../../inputName}}"
+      data-tag-value="{{#if ../this.namespace}}{{../this.namespace}}:{{this}}{{else}}{{this}}{{/if}}"
+      data-tag-label="{{this}}"
+      data-filter-state="off">
+      <span data-label-text>{{this}}</span>
+    </button>
+    {{/each}}
+  </div>
+</div>
+{{/each}}
+
+<script>
+  (function () {
+    const LIMIT = 12;
+    const activeKeys = new Set({{{json activeTagKeys}}} || []);
+
+    function applyTagVisual(btn, state) {
+      btn.dataset.filterState = state;
+      const textEl = btn.querySelector('[data-label-text]');
+      btn.classList.remove(
+        'badge-outline',
+        'badge-primary', 'bg-primary', 'text-primary-content', 'border-primary'
+      );
+      if (state === 'include') {
+        btn.classList.add('badge-primary', 'bg-primary', 'text-primary-content', 'border-primary');
+        textEl?.classList.remove('line-through');
+      } else if (state === 'exclude') {
+        btn.classList.add('badge-primary', 'bg-primary', 'text-primary-content', 'border-primary');
+        textEl?.classList.add('line-through');
+      } else {
+        btn.classList.add('badge-outline');
+        textEl?.classList.remove('line-through');
+      }
+    }
+
+    window.__resetTagFilterStates = function (inputName) {
+      document.querySelectorAll(`[data-tag-input-name='${inputName}']`).forEach((btn) => {
+        applyTagVisual(btn, 'off');
+      });
+    };
+
+    document.querySelectorAll("button[data-tag-input-name='{{inputName}}']").forEach((btn) => {
+      const val = btn.dataset.tagValue || '';
+      if (activeKeys.has(`!${val}`)) {
+        applyTagVisual(btn, 'exclude');
+      } else if (activeKeys.has(val)) {
+        applyTagVisual(btn, 'include');
+      } else {
+        applyTagVisual(btn, 'off');
+      }
+      if (!btn.dataset.cycleBound) {
+        btn.dataset.cycleBound = '1';
+        btn.addEventListener('click', () => {
+          const cur = btn.dataset.filterState || 'off';
+          const next = cur === 'off' ? 'include' : cur === 'include' ? 'exclude' : 'off';
+          applyTagVisual(btn, next);
+        });
+      }
+    });
+
+    document.querySelectorAll('[data-tag-filter-group]').forEach((group) => {
+      const list = group.querySelector('[data-tag-filter-list]');
+      if (!list || list.dataset.collapsibleInit) return;
+      list.dataset.collapsibleInit = '1';
+
+      const items = Array.from(list.querySelectorAll('[data-tag-filter-item]'));
+      if (items.length <= LIMIT) return;
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'badge badge-ghost cursor-pointer select-none';
+
+      let expanded = false;
+      const sync = () => {
+        if (expanded) {
+          items.forEach((el) => {
+            el.classList.remove('hidden');
+            list.appendChild(el);
+          });
+          toggleBtn.textContent = 'Show less';
+          list.appendChild(toggleBtn);
+          return;
+        }
+
+        const extraActive = items
+          .slice(LIMIT)
+          .filter((el) => (el.dataset.filterState || 'off') !== 'off');
+        const headCount = Math.max(0, LIMIT - extraActive.length);
+        const visible = [...items.slice(0, headCount), ...extraActive];
+        const visibleSet = new Set(visible);
+        const hidden = items.filter((el) => !visibleSet.has(el));
+
+        visible.forEach((el) => {
+          el.classList.remove('hidden');
+          list.appendChild(el);
+        });
+        hidden.forEach((el) => {
+          el.classList.add('hidden');
+          list.appendChild(el);
+        });
+        toggleBtn.textContent = `… (+${hidden.length})`;
+        list.appendChild(toggleBtn);
+      };
+
+      toggleBtn.addEventListener('click', () => {
+        expanded = !expanded;
+        sync();
+      });
+
+      sync();
+    });
+  })();
+</script>

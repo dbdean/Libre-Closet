@@ -1,4 +1,4 @@
-import { EntityRepository, wrap } from '@mikro-orm/core';
+import { EntityRepository, FilterQuery, wrap } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import {
   ForbiddenException,
@@ -15,6 +15,12 @@ import { GarmentCategory } from './garment-category.enum';
 import { GarmentService } from './garment.service';
 import { CreateOutfitDto } from './dto/create-outfit.dto';
 import { UpdateOutfitDto } from './dto/update-outfit.dto';
+import {
+  buildTagFilterConditions,
+  groupTags,
+  parseTagStrings,
+  TagGroup,
+} from './tag.util';
 export type OutfitSort =
   | 'newest'
   | 'oldest'
@@ -26,7 +32,6 @@ export type OutfitSort =
   | 'name_desc';
 
 export type OutfitWithSortLabel = Outfit & { sortLabel?: string };
-
 @Injectable()
 export class OutfitService {
   private readonly logger = new Logger(OutfitService.name);
@@ -46,13 +51,18 @@ export class OutfitService {
   async findAll(
     userId?: number,
     sort?: OutfitSort,
+    dto: { tag?: string | string[] } = {},
   ): Promise<OutfitWithSortLabel[]> {
-    const ownerCondition =
-      userId != null ? { owner: { id: userId } } : { owner: null };
+    const parsedTags = parseTagStrings(dto.tag);
+    const tagAndConditions = buildTagFilterConditions<Outfit>(parsedTags);
+    const where: FilterQuery<Outfit> = {
+      ...(userId != null ? { owner: { id: userId } } : { owner: null }),
+      ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
+    };
     const orderBy = this.resolveOrderBy(sort);
     const outfits: OutfitWithSortLabel[] = await this.outfitRepository.find(
-      ownerCondition,
-      { populate: ['garments', 'garments.photo'], orderBy },
+      where,
+      { populate: ['garments', 'garments.photo', 'tags'], orderBy },
     );
 
     if (
@@ -141,9 +151,17 @@ export class OutfitService {
     });
   }
 
+  async findAvailableTagGroups(userId?: number): Promise<TagGroup[]> {
+    const where = userId != null ? { owner: { id: userId } } : { owner: null };
+    const outfits = await this.outfitRepository.find(where, {
+      populate: ['tags'],
+    });
+    return groupTags(outfits.flatMap((o) => o.tags.getItems()));
+  }
+
   async findOne(id: number, userId?: number): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(id, {
-      populate: ['garments', 'garments.photo'],
+      populate: ['garments', 'garments.photo', 'tags'],
     });
     if (!outfit) throw new NotFoundException('Outfit not found');
     if (userId != null) {
@@ -159,7 +177,7 @@ export class OutfitService {
   async findOneByShareableId(shareableId: string): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(
       { shareableId },
-      { populate: ['garments', 'garments.photo'] },
+      { populate: ['garments', 'garments.photo', 'tags'] },
     );
     if (!outfit) throw new NotFoundException('Outfit not found');
     return outfit;
@@ -189,6 +207,14 @@ export class OutfitService {
       outfit.owner = user as any;
     }
 
+    if (dto.tags !== undefined) {
+      const tags = await this.garmentService.resolveOrCreateTags(
+        dto.tags,
+        userId,
+      );
+      outfit.tags.set(tags);
+    }
+
     await this.outfitRepository.getEntityManager().persistAndFlush(outfit);
     return outfit;
   }
@@ -214,6 +240,14 @@ export class OutfitService {
         id: { $in: garmentIds },
       });
       outfit.garments.set(garments);
+    }
+
+    if (dto.tags !== undefined) {
+      const tags = await this.garmentService.resolveOrCreateTags(
+        dto.tags,
+        userId,
+      );
+      outfit.tags.set(tags);
     }
 
     await this.outfitRepository.getEntityManager().flush();

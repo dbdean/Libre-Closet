@@ -21,6 +21,11 @@ import { Payload } from '../auth/dto/payload.dto';
 import { OutfitService, type OutfitSort } from './outfit.service';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
+import {
+  buildActiveTagChips,
+  formatTagsForView,
+  parseTagStrings,
+} from './tag.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('outfits')
@@ -62,9 +67,25 @@ export class OutfitController {
   async index(
     @Req() req: FastifyRequest,
     @Query('sort') sort?: OutfitSort,
+    @Query() query: { tag?: string | string[] } = {},
   ) {
-    const outfits = await this.outfitService.findAll(this.userId(req), sort);
-    return { outfits, sort: sort || 'newest' };
+    const userId = this.userId(req);
+    const parsedTags = parseTagStrings(query.tag);
+    const { activeTags, activeTagKeys } = buildActiveTagChips(
+      parsedTags,
+      '/outfits',
+    );
+    const [outfits, tagGroups] = await Promise.all([
+      this.outfitService.findAll(userId, sort, { tag: query.tag }),
+      this.outfitService.findAvailableTagGroups(userId),
+    ]);
+    return {
+      outfits,
+      sort: sort || 'newest',
+      tagGroups,
+      activeTags,
+      activeTagKeys,
+    };
   }
 
   @Get('new')
@@ -75,7 +96,11 @@ export class OutfitController {
     @Query('scheduleDate') scheduleDate?: string,
     @Query('returnTo') returnTo?: string,
   ) {
-    const garments = await this.garmentService.findAll(this.userId(req));
+    const userId = this.userId(req);
+    const [garments, tagGroups] = await Promise.all([
+      this.garmentService.findAll(userId),
+      this.garmentService.findAllTagGroups(userId),
+    ]);
     const allCategoryRows = this.outfitService.buildCategoryRows(
       garments,
       [],
@@ -89,6 +114,8 @@ export class OutfitController {
       categoryRows: [],
       allCategoryRows,
       pickerColors: this.buildPickerColors(garments, i18n),
+      tagGroups,
+      outfitTags: [],
     };
   }
 
@@ -101,6 +128,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      tags?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
     },
@@ -113,7 +141,7 @@ export class OutfitController {
     );
 
     const outfit = await this.outfitService.create(
-      { name: body.name, notes: body.notes, slots },
+      { name: body.name, notes: body.notes, slots, tags: body.tags },
       this.userId(req),
     );
     if (body.scheduleDate) {
@@ -194,7 +222,8 @@ export class OutfitController {
   ) {
     const outfit = await this.outfitService.findOne(id, this.userId(req));
     const garments = outfit.garments.getItems();
-    return { outfit, garments };
+    const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
+    return { outfit, garments, outfitTags };
   }
 
   @Get(':id/edit')
@@ -206,11 +235,14 @@ export class OutfitController {
     @Query('returnTo') returnTo?: string,
     @Query('returnToWeek') returnToWeek?: string,
   ) {
-    const [outfit, garments] = await Promise.all([
-      this.outfitService.findOne(id, this.userId(req)),
-      this.garmentService.findAll(this.userId(req)),
+    const userId = this.userId(req);
+    const [outfit, garments, tagGroups] = await Promise.all([
+      this.outfitService.findOne(id, userId),
+      this.garmentService.findAll(userId),
+      this.garmentService.findAllTagGroups(userId),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
+    const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
     return {
       outfit,
       returnTo: returnTo || `/outfits/${id}`,
@@ -224,6 +256,8 @@ export class OutfitController {
       ),
       allCategoryRows: this.outfitService.buildCategoryRows(garments, [], i18n),
       pickerColors: this.buildPickerColors(garments, i18n),
+      tagGroups,
+      outfitTags,
     };
   }
 
@@ -237,6 +271,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      tags?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
     },
@@ -250,7 +285,7 @@ export class OutfitController {
 
     await this.outfitService.update(
       id,
-      { name: body.name, notes: body.notes, slots },
+      { name: body.name, notes: body.notes, slots, tags: body.tags ?? [] },
       this.userId(req),
     );
     if (body.scheduleDate) {
