@@ -60,10 +60,12 @@
               <button
                 class="btn btn-ghost btn-xs"
 _="on click
-                     call navigator.clipboard.writeText('{{../baseUrl}}/wardrobe-share/invite/{{this.inviteToken}}')
-                     then add .btn-success then remove .btn-ghost
-                     wait 1s
-                     then remove .btn-success then add .btn-ghost"
+                     call window.copyToClipboard('{{../baseUrl}}/wardrobe-share/invite/{{this.inviteToken}}')
+                     if it
+                       then add .btn-success then remove .btn-ghost
+                       wait 1s
+                       then remove .btn-success then add .btn-ghost
+                     end"
               >{{t 'lang.COPY_INVITE_LINK'}}</button>
             </div>
             {{/if}}

@@ -11,14 +11,16 @@
     <button
       class="btn btn-primary btn-sm"
 _="on click
-          call navigator.clipboard.writeText('{{inviteUrl}}')
-          add .btn-success
-          remove .btn-primary
-          add .btn-outline
-          wait 1s
-          remove .btn-success
-          add .btn-primary
-          remove .btn-outline"
+          call window.copyToClipboard('{{inviteUrl}}')
+          if it
+            add .btn-success
+            remove .btn-primary
+            add .btn-outline
+            wait 1s
+            remove .btn-success
+            add .btn-primary
+            remove .btn-outline
+          end"
     >{{t 'lang.COPY_TEXT'}}</button>
   </div>
 </div>

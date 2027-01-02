@@ -11,8 +11,11 @@
         <p>{{this.mimetype}}</p>
         <div class="card-actions justify-end">
           <button
+            type="button"
             class="btn btn-primary"
-            onclick="navigator.clipboard.writeText('{{../siteUrl}}/share?shareableId={{this.shareableId}}&type=file'); alert('{{t 'lang.COPIED'}}')"
+            data-copy-text="{{../siteUrl}}/share?shareableId={{this.shareableId}}&type=file"
+            data-copied-msg="{{t 'lang.COPIED'}}"
+            onclick="window.copyShareLink(this)"
           >
             {{t 'lang.COPY_TEXT'}}
           </button>
