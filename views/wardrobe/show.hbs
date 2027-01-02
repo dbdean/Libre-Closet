@@ -126,9 +126,10 @@
       </figure>
       {{else}}
       <div
-        class="w-full h-full flex items-center justify-center text-base-content/30 {{#if canEdit}}cursor-pointer{{/if}}"
+        class="relative w-full h-full flex items-center justify-center text-base-content/30 {{#if canEdit}}cursor-pointer{{/if}}"
         {{#if canEdit}}data-garment-photo-trigger title="Add photo"{{/if}}
       >
+        {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason size="lg"}}
         <svg
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
