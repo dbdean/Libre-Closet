@@ -25,6 +25,7 @@ import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { User } from './user.decorator';
 import { UpdateEmailDto } from './dto/updateEmail.dto';
 import { minutes, seconds, Throttle } from '@nestjs/throttler';
+import { LAST_ROUTE_COOKIE } from '../last-route.util';
 
 @Controller('auth')
 export class AuthController {
@@ -149,6 +150,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     reply.clearCookie('access_token', { path: '/' });
+    reply.clearCookie(LAST_ROUTE_COOKIE, { path: '/' });
   }
 
   @Get('login')
