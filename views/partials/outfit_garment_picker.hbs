@@ -4,7 +4,7 @@
   {{#each garments}}
   <button
     type="button"
-    class="card bg-base-200/60 hover:bg-base-200 border border-base-300/60 hover:border-primary text-left transition-colors overflow-hidden cursor-pointer {{#if this.archived}}opacity-50{{/if}}"
+    class="card bg-base-200/60 hover:bg-base-200 border border-base-300/60 hover:border-primary text-left transition-colors overflow-hidden cursor-pointer"
     data-category="{{this.category}}"
     data-garment-id="{{this.id}}"
     data-garment-name="{{this.name}}"
@@ -25,14 +25,14 @@
          document.getElementById('garment-picker-modal').close();
        end"
   >
-    <figure class="aspect-square bg-base-200 w-full">
+    <figure class="relative aspect-square bg-base-200 w-full">
       {{#if this.photo}}
       <img
         src="{{this.photo}}"
         alt="{{this.name}}"
         loading="lazy"
         decoding="async"
-        class="object-cover w-full h-full"
+        class="object-cover w-full h-full {{#if this.archived}}grayscale opacity-65{{/if}}"
       />
       {{else}}
       <div class="flex items-center justify-center w-full h-full text-base-content/30">
@@ -52,6 +52,7 @@
         </svg>
       </div>
       {{/if}}
+      {{> garmentStatusOverlay archived=this.archived archiveReason=this.archiveReason size="sm"}}
     </figure>
     <div class="p-2 flex flex-col gap-0.5 min-w-0">
       <span class="text-xs font-medium truncate">{{this.name}}</span>

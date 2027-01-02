@@ -943,6 +943,10 @@ export class WardrobeController {
         garments: orderOutfitGarments(o).map((g: any) => ({
           id: g.id,
           name: g.name,
+          archived: Boolean(g.archived),
+          archiveReason: g.archiveReason ?? null,
+          removed: Boolean(g.removed),
+          removalReason: g.removalReason ?? null,
           photo: g.photo ? { fileName: g.photo.fileName } : null,
         })),
       };
