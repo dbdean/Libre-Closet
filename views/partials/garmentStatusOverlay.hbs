@@ -1,7 +1,7 @@
 {{#if removed}}
-<div class="pointer-events-none absolute inset-0 z-10 flex {{#if flatlay}}items-start justify-end p-[8%]{{else}}items-start justify-end p-1.5{{/if}} {{#if tint}}ring-2 ring-inset ring-error/50{{/if}}">
+<div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-end {{#if flatlay}}p-[14%]{{else ifEquals size 'lg'}}p-5{{else}}p-2.5{{/ifEquals}} {{#if tint}}ring-2 ring-inset ring-red-600/60{{/if}}">
   <span
-    class="rounded-full bg-base-100/95 text-error border border-error/50 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
+    class="rounded-full bg-base-100 text-red-600 border-2 border-red-600 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
     {{#if flatlay}}style="transform: scale(calc(1 / {{#if scale}}{{scale}}{{else}}1{{/if}})) rotate(calc(-1 * {{#if rotation}}{{rotation}}{{else}}0{{/if}}deg));"{{/if}}
   >
     {{#ifEquals removalReason 'sold'}}
@@ -32,9 +32,9 @@
   </span>
 </div>
 {{else if archived}}
-<div class="pointer-events-none absolute inset-0 z-10 flex {{#if flatlay}}items-start justify-end p-[8%]{{else}}items-start justify-end p-1.5{{/if}}">
+<div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-end {{#if flatlay}}p-[14%]{{else ifEquals size 'lg'}}p-5{{else}}p-2.5{{/ifEquals}}">
   <span
-    class="rounded-full bg-base-100/95 text-base-content/75 border border-base-300 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
+    class="rounded-full bg-base-100 text-gray-700 border-2 border-gray-700 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
     {{#if flatlay}}style="transform: scale(calc(1 / {{#if scale}}{{scale}}{{else}}1{{/if}})) rotate(calc(-1 * {{#if rotation}}{{rotation}}{{else}}0{{/if}}deg));"{{/if}}
   >
     {{#ifEquals archiveReason 'lent_out'}}
