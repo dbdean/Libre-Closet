@@ -147,7 +147,7 @@ export class OutfitController {
               i18n,
             )
           : null,
-        garments: orderOutfitGarments(outfit),
+        garments: flatLay.hasFlatLay ? [] : orderOutfitGarments(outfit),
         hasFlatLay: flatLay.hasFlatLay,
         flatLayItems: flatLay.items,
         tags: outfit.tags.getItems(),

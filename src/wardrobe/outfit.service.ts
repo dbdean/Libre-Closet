@@ -85,8 +85,17 @@ export class OutfitService {
     const trimmedKeyword = dto.keyword?.trim();
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const validRemovalReason = this.parseRemovalReason(dto.removalReason);
+    const excludeRemoved =
+      dto.removed !== 'true' && dto.removed !== 'all' && !validRemovalReason;
+    const excludeArchived =
+      excludeRemoved &&
+      dto.archived !== 'true' &&
+      dto.archived !== 'all' &&
+      !validArchiveReason;
     const where: FilterQuery<Outfit> = {
       ...(userId != null ? { owner: { id: userId } } : { owner: null }),
+      ...(excludeRemoved ? { removed: false } : {}),
+      ...(excludeArchived ? { archived: false } : {}),
       ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
       ...(trimmedKeyword
         ? {
@@ -169,6 +178,7 @@ export class OutfitService {
     const where = userId != null ? { owner: { id: userId } } : { owner: null };
     const outfits = await this.outfitRepository.find(where, {
       populate: ['tags'],
+      fields: ['id', 'tags'],
     });
     return groupTags(outfits.flatMap((o) => o.tags.getItems()));
   }

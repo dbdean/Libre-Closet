@@ -8,11 +8,13 @@
     >
   </div>
 
+  <p class="text-sm text-base-content/60 mb-4 px-2">{{outfits.length}} {{t 'lang.RESULTS'}}</p>
+
   {{#if outfits.length}}
   <div id="outfits-grid" class="flex flex-wrap gap-4 justify-center">
     {{#each outfits}}
     <div
-      class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow"
+      class="outfit-card card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow"
     >
       <div class="card-body p-3 cursor-pointer" onclick="window.location = '/outfits/{{this.id}}'">
         <div class="flex items-center justify-between gap-2">

@@ -39,6 +39,16 @@ and response bandwidth/latency. */
 .garment-removed-img {
   filter: saturate(0.45) brightness(1.16) contrast(0.82) drop-shadow(0 0 2px rgba(220, 38, 38, 0.85)) drop-shadow(0 0 5px rgba(220, 38, 38, 0.5));
 }
+
+/* ── Outfits list: skip off-screen layout/paint & per-thumbnail drop-shadow ── */
+#outfits-grid .outfit-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 24rem 28rem;
+}
+
+#outfits-grid img.drop-shadow-sm:not(.garment-archived-img):not(.garment-removed-img) {
+  filter: none;
+}
 /* 
  * pulltorefresh.js styling to pin refresh UI elements
  * under navbar and match the daisyui theme  
