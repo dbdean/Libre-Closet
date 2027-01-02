@@ -300,7 +300,7 @@ export class OutfitController {
     const parsedGarmentId = garmentIdStr ? Number(garmentIdStr) : NaN;
     const garments = await this.garmentService.findAll(
       this.userId(req),
-      Number.isInteger(parsedGarmentId) ? { archived: 'true' } : {},
+      Number.isInteger(parsedGarmentId) ? { archived: 'all' } : {},
     );
     const items = garments.filter(
       (g) => g.category === category && (!g.archived || g.id === parsedGarmentId),
@@ -354,7 +354,7 @@ export class OutfitController {
   @Get('wardrobe-index')
   async wardrobeIndex(@Req() req: FastifyRequest) {
     const garments = await this.garmentService.findAll(this.userId(req), {
-      archived: 'true',
+      archived: 'all',
     });
     return {
       items: garments
@@ -479,8 +479,8 @@ export class OutfitController {
     const [outfit, allGarments, tagGroups, pickerContext] = await Promise.all([
       this.outfitService.findOne(id, userId),
       this.garmentService.findAll(userId, {
-        archived: 'true',
-        removed: 'true',
+        archived: 'all',
+        removed: 'all',
       }),
       this.garmentService.findAllTagGroups(userId),
       this.buildPickerFilterContext(userId, i18n),

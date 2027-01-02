@@ -10,6 +10,7 @@ import { OutfitService } from './outfit.service';
 describe('OutfitController', () => {
   let controller: OutfitController;
   let outfitService: {
+    findOne: jest.Mock;
     buildCategoryRows: jest.Mock;
     buildRow: jest.Mock;
   };
@@ -29,6 +30,7 @@ describe('OutfitController', () => {
 
   beforeEach(async () => {
     outfitService = {
+      findOne: jest.fn(),
       buildCategoryRows: jest.fn().mockReturnValue([]),
       buildRow: jest.fn((category, items, idx) => ({
         value: category,
@@ -215,6 +217,61 @@ describe('OutfitController', () => {
             },
           ],
         },
+      );
+    });
+  });
+
+  describe('editForm', () => {
+    it('queries all garments (including archived and removed) so active garments populate the builder', async () => {
+      const activeGarment = {
+        id: 1,
+        name: 'White Tee',
+        category: 'tops',
+        archived: false,
+        removed: false,
+        photo: { fileName: 'tee.webp' },
+      };
+      const removedGarment = {
+        id: 2,
+        name: 'Old Jeans',
+        category: 'bottoms',
+        archived: false,
+        removed: true,
+        photo: null,
+      };
+      const unselectedArchived = {
+        id: 3,
+        name: 'Stored Coat',
+        category: 'outerwear',
+        archived: true,
+        removed: false,
+        photo: null,
+      };
+      outfitService.findOne.mockResolvedValue({
+        id: 42,
+        name: 'Casual Fit',
+        slots: [{ category: 'bottoms', garmentId: 2 }],
+        garments: { getItems: () => [removedGarment] },
+        tags: { getItems: () => [] },
+      });
+      garmentService.findAll.mockResolvedValue([
+        activeGarment,
+        removedGarment,
+        unselectedArchived,
+      ]);
+
+      const result = await controller.editForm(42, mockReq, mockI18n);
+
+      expect(garmentService.findAll).toHaveBeenCalledWith(1, {
+        archived: 'all',
+        removed: 'all',
+      });
+      expect(result.hasGarments).toBe(true);
+      expect(outfitService.buildCategoryRows).toHaveBeenCalledWith(
+        [activeGarment, removedGarment],
+        [2],
+        mockI18n,
+        [{ category: 'bottoms', garmentId: 2 }],
       );
     });
   });
