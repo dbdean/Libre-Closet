@@ -1,8 +1,7 @@
 {{#if removed}}
-<div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center {{#if tint}}bg-error/15{{/if}}">
+{{#unless standalone}}<div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center {{#if tint}}bg-error/15{{/if}}">{{/unless}}
   <span
     class="rounded-full bg-base-100/90 text-error border border-error/40 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-10{{else}}size-7{{/ifEquals}}"
-    {{#if flatlay}}style="transform: scale(calc(1 / {{#if scale}}{{scale}}{{else}}1{{/if}})) rotate(calc(-1 * {{#if rotation}}{{rotation}}{{else}}0{{/if}}deg));"{{/if}}
   >
     {{#ifEquals removalReason 'sold'}}
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" class="{{#ifEquals size 'lg'}}size-5{{else}}size-4{{/ifEquals}}">
@@ -30,12 +29,11 @@
     </svg>
     {{/ifEquals}}
   </span>
-</div>
+{{#unless standalone}}</div>{{/unless}}
 {{else if archived}}
-<div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+{{#unless standalone}}<div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">{{/unless}}
   <span
     class="rounded-full bg-base-100/90 text-base-content/70 border border-base-300 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-10{{else}}size-7{{/ifEquals}}"
-    {{#if flatlay}}style="transform: scale(calc(1 / {{#if scale}}{{scale}}{{else}}1{{/if}})) rotate(calc(-1 * {{#if rotation}}{{rotation}}{{else}}0{{/if}}deg));"{{/if}}
   >
     {{#ifEquals archiveReason 'lent_out'}}
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" class="{{#ifEquals size 'lg'}}size-5{{else}}size-4{{/ifEquals}}">
@@ -55,5 +53,5 @@
     </svg>
     {{/ifEquals}}
   </span>
-</div>
+{{#unless standalone}}</div>{{/unless}}
 {{/if}}
