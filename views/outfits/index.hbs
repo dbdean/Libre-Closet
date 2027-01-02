@@ -358,42 +358,220 @@
 <script>
   (function () {
     const SORT_STORAGE_KEY = 'outfitsSort';
+    const FILTER_STORAGE_KEY = 'outfitsFilters';
+    const PREFS_COOKIE_NAME = 'lc_outfits_prefs';
+    const FILTER_KEYS = ['keyword', 'archived', 'archiveReason', 'removed', 'removalReason', 'tag'];
     const sortSelect = document.getElementById('outfits-sort');
-    if (!sortSelect) return;
+    const params = new URLSearchParams(
+      window.location.pathname === '/outfits' ? window.location.search : '',
+    );
 
-    const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
-    const params = new URLSearchParams(window.location.search);
-    const urlSort = params.get('sort');
+    function readPrefsCookie() {
+      try {
+        const match = document.cookie.match(/(?:^|;\s*)lc_outfits_prefs=([^;]*)/);
+        if (!match) return {};
+        const parsed = JSON.parse(decodeURIComponent(match[1]));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
 
+    function writePrefsCookie(prefs) {
+      try {
+        const encoded = encodeURIComponent(JSON.stringify(prefs));
+        document.cookie = `${PREFS_COOKIE_NAME}=${encoded}; path=/; max-age=31536000; SameSite=Lax`;
+      } catch (_) {}
+    }
+
+    function compactFilters(state) {
+      const out = {};
+      for (const key of ['keyword', 'archived', 'archiveReason', 'removed', 'removalReason']) {
+        if (typeof state[key] === 'string' && state[key]) out[key] = state[key];
+      }
+      const rawTags = state.tag;
+      const tagVals = Array.isArray(rawTags)
+        ? rawTags
+        : typeof rawTags === 'string' && rawTags
+          ? [rawTags]
+          : [];
+      const cleanTags = tagVals.filter((v) => typeof v === 'string' && v);
+      if (cleanTags.length > 0) out.tag = cleanTags;
+      return out;
+    }
+
+    function saveSortPref(sortVal) {
+      try {
+        localStorage.setItem(SORT_STORAGE_KEY, sortVal);
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (prefs.sort !== sortVal) {
+        prefs.sort = sortVal;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    function saveFilterPref(state) {
+      try {
+        localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      const compacted = compactFilters(state);
+      if (JSON.stringify(prefs.filters) !== JSON.stringify(compacted)) {
+        prefs.filters = compacted;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    function clearFilterPref() {
+      try {
+        localStorage.removeItem(FILTER_STORAGE_KEY);
+      } catch (_) {}
+      const prefs = readPrefsCookie();
+      if (prefs.filters !== undefined) {
+        delete prefs.filters;
+        writePrefsCookie(prefs);
+      }
+    }
+
+    window.__clearOutfitFilterPref = clearFilterPref;
+
+    let redirectNeeded = false;
+
+    if (sortSelect) {
+      const validValues = new Set(Array.from(sortSelect.options, (o) => o.value));
+      const urlSort = params.get('sort');
+
+      try {
+        if (urlSort && validValues.has(urlSort)) {
+          saveSortPref(urlSort);
+        } else if (!urlSort) {
+          const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
+          if (savedSort && validValues.has(savedSort) && savedSort !== sortSelect.value) {
+            sortSelect.value = savedSort;
+            params.set('sort', savedSort);
+            saveSortPref(savedSort);
+            redirectNeeded = true;
+          }
+        }
+      } catch (_) {}
+
+      sortSelect.addEventListener('change', () => {
+        saveSortPref(sortSelect.value);
+        const nextParams = new URLSearchParams(window.location.search);
+        nextParams.set('sort', sortSelect.value);
+        window.location.assign(window.location.pathname + '?' + nextParams.toString());
+      });
+    }
+
+    const searchForm = document.getElementById('outfit-search-form');
+    if (searchForm) {
+      searchForm.addEventListener('submit', () => {
+        const fd = new FormData(searchForm);
+        const state = {
+          keyword: String(fd.get('keyword') || '').trim(),
+          archived: String(fd.get('archived') || ''),
+          archiveReason: String(fd.get('archiveReason') || ''),
+          removed: String(fd.get('removed') || ''),
+          removalReason: String(fd.get('removalReason') || ''),
+          tag: fd.getAll('tag').map(String).filter(Boolean),
+        };
+        const hasActiveFilter =
+          Boolean(
+            state.keyword ||
+              state.archived ||
+              state.archiveReason ||
+              state.removed ||
+              state.removalReason,
+          ) || state.tag.length > 0;
+        if (hasActiveFilter) {
+          saveFilterPref(state);
+        } else {
+          clearFilterPref();
+        }
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest('a.badge[href^="/outfits"]');
+      if (!chip) return;
+      try {
+        const nextParams = new URL(chip.href, window.location.origin).searchParams;
+        const stillHasFilter = FILTER_KEYS.some((k) => nextParams.getAll(k).some(Boolean));
+        if (!stillHasFilter) {
+          clearFilterPref();
+        }
+      } catch (_) {}
+    }, true);
+
+    const hasAnyFilterKey = FILTER_KEYS.some((k) => params.has(k));
     try {
-      if (urlSort && validValues.has(urlSort)) {
-        localStorage.setItem(SORT_STORAGE_KEY, urlSort);
-      } else if (!urlSort) {
-        const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
-        if (savedSort && validValues.has(savedSort) && savedSort !== sortSelect.value) {
-          sortSelect.value = savedSort;
-          params.set('sort', savedSort);
-          window.location.replace(window.location.pathname + '?' + params.toString());
-          return;
+      if (hasAnyFilterKey) {
+        const state = {
+          keyword: params.get('keyword') || '',
+          archived: params.get('archived') || '',
+          archiveReason: params.get('archiveReason') || '',
+          removed: params.get('removed') || '',
+          removalReason: params.get('removalReason') || '',
+          tag: params.getAll('tag').filter(Boolean),
+        };
+        const hasActiveFilter =
+          Boolean(
+            state.keyword ||
+              state.archived ||
+              state.archiveReason ||
+              state.removed ||
+              state.removalReason,
+          ) || state.tag.length > 0;
+        if (hasActiveFilter) {
+          saveFilterPref(state);
+        } else {
+          clearFilterPref();
+        }
+      } else {
+        const rawSaved = localStorage.getItem(FILTER_STORAGE_KEY);
+        if (rawSaved) {
+          const saved = JSON.parse(rawSaved);
+          if (saved && typeof saved === 'object') {
+            let hasSaved = false;
+            for (const key of ['keyword', 'archived', 'archiveReason', 'removed', 'removalReason']) {
+              if (typeof saved[key] === 'string' && saved[key]) {
+                params.set(key, saved[key]);
+                hasSaved = true;
+                redirectNeeded = true;
+              }
+            }
+            const tagVals = Array.isArray(saved.tag)
+              ? saved.tag
+              : typeof saved.tag === 'string' && saved.tag
+                ? [saved.tag]
+                : [];
+            for (const v of tagVals) {
+              if (typeof v === 'string' && v) {
+                params.append('tag', v);
+                hasSaved = true;
+                redirectNeeded = true;
+              }
+            }
+            if (hasSaved) {
+              saveFilterPref(saved);
+            }
+          }
         }
       }
     } catch (_) {}
 
-    sortSelect.addEventListener('change', () => {
-      try {
-        localStorage.setItem(SORT_STORAGE_KEY, sortSelect.value);
-      } catch (_) {}
-      const nextParams = new URLSearchParams(window.location.search);
-      nextParams.set('sort', sortSelect.value);
-      window.location.assign(window.location.pathname + '?' + nextParams.toString());
-    });
+    if (redirectNeeded) {
+      window.location.replace('/outfits?' + params.toString());
+      return;
+    }
 
     window.addEventListener('pageshow', (e) => {
       if (!e.persisted) return;
       try {
         const curParams = new URLSearchParams(window.location.search);
         const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
-        if (savedSort && validValues.has(savedSort) && !curParams.get('sort') && savedSort !== sortSelect.value) {
+        if (sortSelect && savedSort && !curParams.get('sort') && savedSort !== sortSelect.value) {
           curParams.set('sort', savedSort);
           window.location.replace(window.location.pathname + '?' + curParams.toString());
         }
@@ -569,6 +747,7 @@
       if (!form) return;
       form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
       if (!apply) {
+        window.__clearOutfitFilterPref?.();
         if (archivedInput) archivedInput.value = '';
         if (archiveReasonInput) archiveReasonInput.value = '';
         if (removedInput) removedInput.value = '';
