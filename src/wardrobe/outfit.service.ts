@@ -3,20 +3,29 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { MultipartFile } from '@fastify/multipart';
 import { randomUUID } from 'crypto';
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
 import { File } from '../dal/entity/file.entity';
 import { Garment } from '../dal/entity/garment.entity';
 import { Outfit, OutfitSlot } from '../dal/entity/outfit.entity';
+import {
+  OutfitStatusAction,
+  OutfitStatusHistory,
+} from '../dal/entity/outfit-status-history.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { User } from '../dal/entity/user.entity';
 import { FileService } from '../file/file-service.abstract';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentService } from './garment.service';
+import { OutfitArchiveReason } from './outfit-archive-reason.enum';
+import { OutfitRemovalReason } from './outfit-removal-reason.enum';
 import { CreateOutfitDto } from './dto/create-outfit.dto';
 import { UpdateOutfitDto } from './dto/update-outfit.dto';
 import { sanitizeOutfitSlot } from './outfit-flatlay.util';
@@ -51,20 +60,51 @@ export class OutfitService {
     private readonly userRepository: EntityRepository<User>,
     private readonly garmentService: GarmentService,
     private readonly fileService: FileService,
+    @Optional()
     @InjectRepository(OutfitCalendar)
     private readonly calendarRepository?: EntityRepository<OutfitCalendar>,
+    @Optional()
+    @InjectRepository(OutfitStatusHistory)
+    private readonly historyRepository?: EntityRepository<OutfitStatusHistory>,
   ) {}
 
   async findAll(
     userId?: number,
     sort?: OutfitSort,
-    dto: { tag?: string | string[]; keyword?: string } = {},
+    dto: {
+      tag?: string | string[];
+      keyword?: string;
+      archived?: string;
+      archiveReason?: string;
+      removed?: string;
+      removalReason?: string;
+    } = {},
   ): Promise<OutfitWithSortLabel[]> {
     const parsedTags = parseTagStrings(dto.tag);
     const tagAndConditions = buildTagFilterConditions<Outfit>(parsedTags);
     const trimmedKeyword = dto.keyword?.trim();
+    const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
+    const validRemovalReason = this.parseRemovalReason(dto.removalReason);
+    const archivedFilter: FilterQuery<Outfit> =
+      dto.archived === 'true'
+        ? { archived: true }
+        : dto.archived === 'all'
+          ? {}
+          : { archived: false };
+    const removedFilter: FilterQuery<Outfit> =
+      dto.removed === 'true'
+        ? { removed: true }
+        : dto.removed === 'all'
+          ? {}
+          : { removed: false };
+    const statusConditions: FilterQuery<Outfit> = validRemovalReason
+      ? { removed: true, removalReason: validRemovalReason }
+      : validArchiveReason
+        ? { archived: true, archiveReason: validArchiveReason, ...removedFilter }
+        : { ...archivedFilter, ...removedFilter };
     const where: FilterQuery<Outfit> = {
       ...(userId != null ? { owner: { id: userId } } : { owner: null }),
+      ...statusConditions,
       ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
       ...(trimmedKeyword
         ? {
@@ -179,7 +219,13 @@ export class OutfitService {
 
   async findOne(id: number, userId?: number): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(id, {
-      populate: ['garments', 'garments.photo', 'selfie', 'tags'],
+      populate: [
+        'garments',
+        'garments.photo',
+        'selfie',
+        'tags',
+        'statusHistory',
+      ],
     });
     if (!outfit) throw new NotFoundException('Outfit not found');
     if (userId != null) {
@@ -355,10 +401,196 @@ export class OutfitService {
       .catch((err) => this.logger.warn(err));
   }
 
+  async isWorn(id: number, userId?: number): Promise<boolean> {
+    if (!this.calendarRepository) return false;
+    const ownerFilter =
+      userId != null ? { owner: { id: userId } } : { owner: null };
+    const count = await this.calendarRepository.count({
+      ...ownerFilter,
+      outfit: { id },
+      wornAt: { $ne: null },
+    });
+    return count > 0;
+  }
+
   async remove(id: number, userId?: number): Promise<void> {
     const outfit = await this.findOne(id, userId);
+    if (await this.isWorn(id, userId)) {
+      throw new ConflictException(
+        'Outfit has been worn and must be removed instead of deleted',
+      );
+    }
     await this.deleteOldSelfie(outfit);
     await this.outfitRepository.getEntityManager().removeAndFlush(outfit);
+  }
+
+  async archive(
+    id: number,
+    userId?: number,
+    reason?: OutfitArchiveReason,
+    occurredAt?: Date,
+    note?: string,
+  ): Promise<Outfit> {
+    const outfit = await this.findOne(id, userId);
+    if (outfit.removed) {
+      throw new BadRequestException(
+        'Cannot archive a removed outfit; restore it first',
+      );
+    }
+    const eventDate = occurredAt ?? new Date();
+    const cleanNote = note?.trim() || undefined;
+    if (outfit.archived) {
+      outfit.archived = false;
+      outfit.archiveReason = undefined;
+      outfit.archivedAt = undefined;
+      this.recordHistory(
+        outfit,
+        OutfitStatusAction.UNARCHIVED,
+        undefined,
+        cleanNote,
+        eventDate,
+      );
+    } else {
+      outfit.archived = true;
+      outfit.archiveReason = reason;
+      outfit.archivedAt = eventDate;
+      this.recordHistory(
+        outfit,
+        OutfitStatusAction.ARCHIVED,
+        reason,
+        cleanNote,
+        eventDate,
+      );
+    }
+    await this.outfitRepository.getEntityManager().flush();
+    return outfit;
+  }
+
+  async removeFromOutfits(
+    id: number,
+    userId?: number,
+    reason?: OutfitRemovalReason,
+    occurredAt?: Date,
+    note?: string,
+  ): Promise<Outfit> {
+    const outfit = await this.findOne(id, userId);
+    const eventDate = occurredAt ?? new Date();
+    const cleanNote = note?.trim() || undefined;
+    if (outfit.removed) {
+      outfit.removed = false;
+      outfit.removalReason = undefined;
+      outfit.removedAt = undefined;
+      this.recordHistory(
+        outfit,
+        OutfitStatusAction.RESTORED,
+        undefined,
+        cleanNote,
+        eventDate,
+      );
+    } else {
+      outfit.removed = true;
+      outfit.removalReason = reason;
+      outfit.removedAt = eventDate;
+      outfit.archived = false;
+      outfit.archiveReason = undefined;
+      outfit.archivedAt = undefined;
+      this.recordHistory(
+        outfit,
+        OutfitStatusAction.REMOVED,
+        reason,
+        cleanNote,
+        eventDate,
+      );
+    }
+    await this.outfitRepository.getEntityManager().flush();
+    return outfit;
+  }
+
+  private recordHistory(
+    outfit: Outfit,
+    action: OutfitStatusAction,
+    reason: string | undefined,
+    note: string | undefined,
+    occurredAt: Date,
+  ): void {
+    const em = this.outfitRepository.getEntityManager();
+    const entry = this.historyRepository
+      ? this.historyRepository.create({
+          outfit: outfit as any,
+          action,
+          reason,
+          note,
+          occurredAt,
+          createdAt: new Date(),
+        })
+      : em.create(OutfitStatusHistory, {
+          outfit: outfit as any,
+          action,
+          reason,
+          note,
+          occurredAt,
+          createdAt: new Date(),
+        });
+    em.persist(entry);
+  }
+
+  parseArchiveReason(input?: string): OutfitArchiveReason | undefined {
+    if (!input) return undefined;
+    const valid = Object.values(OutfitArchiveReason) as string[];
+    return valid.includes(input) ? (input as OutfitArchiveReason) : undefined;
+  }
+
+  parseRemovalReason(input?: string): OutfitRemovalReason | undefined {
+    if (!input) return undefined;
+    const valid = Object.values(OutfitRemovalReason) as string[];
+    return valid.includes(input) ? (input as OutfitRemovalReason) : undefined;
+  }
+
+  resolveArchiveReasonLabel(
+    reason: OutfitArchiveReason | string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    const keyMap: Record<OutfitArchiveReason, string> = {
+      [OutfitArchiveReason.SEASONAL]: 'lang.OUTFIT_ARCHIVE_REASON_SEASONAL',
+      [OutfitArchiveReason.NOT_IN_ROTATION]:
+        'lang.OUTFIT_ARCHIVE_REASON_NOT_IN_ROTATION',
+      [OutfitArchiveReason.GARMENT_ARCHIVED]:
+        'lang.OUTFIT_ARCHIVE_REASON_GARMENT_ARCHIVED',
+      [OutfitArchiveReason.OTHER]: 'lang.ARCHIVE_REASON_OTHER',
+    };
+    const key = keyMap[reason as OutfitArchiveReason];
+    return key ? i18n.t(key) : reason;
+  }
+
+  resolveRemovalReasonLabel(
+    reason: OutfitRemovalReason | string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    const keyMap: Record<OutfitRemovalReason, string> = {
+      [OutfitRemovalReason.RETIRED]: 'lang.OUTFIT_REMOVAL_REASON_RETIRED',
+      [OutfitRemovalReason.GARMENT_REMOVED]:
+        'lang.OUTFIT_REMOVAL_REASON_GARMENT_REMOVED',
+      [OutfitRemovalReason.OTHER]: 'lang.REMOVAL_REASON_OTHER',
+    };
+    const key = keyMap[reason as OutfitRemovalReason];
+    return key ? i18n.t(key) : reason;
+  }
+
+  resolveHistoryReasonLabel(
+    action: OutfitStatusAction | string,
+    reason: string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    if (action === OutfitStatusAction.REMOVED) {
+      return this.resolveRemovalReasonLabel(reason, i18n);
+    }
+    if (action === OutfitStatusAction.ARCHIVED) {
+      return this.resolveArchiveReasonLabel(reason, i18n);
+    }
+    return reason;
   }
 
   parseSlotsFromBody(

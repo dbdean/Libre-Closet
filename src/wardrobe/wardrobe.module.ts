@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { Garment } from '../dal/entity/garment.entity';
 import { GarmentStatusHistory } from '../dal/entity/garment-status-history.entity';
 import { Outfit } from '../dal/entity/outfit.entity';
+import { OutfitStatusHistory } from '../dal/entity/outfit-status-history.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { Tag } from '../dal/entity/tag.entity';
 import { User } from '../dal/entity/user.entity';
@@ -26,6 +27,7 @@ import { WeatherModule } from '../weather/weather.module';
       Garment,
       GarmentStatusHistory,
       Outfit,
+      OutfitStatusHistory,
       OutfitCalendar,
       User,
       Tag,

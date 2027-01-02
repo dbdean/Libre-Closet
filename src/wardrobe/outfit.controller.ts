@@ -29,6 +29,9 @@ import {
 } from './outfit-flatlay.util';
 import { GarmentColor } from './garment-color.enum';
 import { ArchiveReason } from './archive-reason.enum';
+import { OutfitArchiveReason } from './outfit-archive-reason.enum';
+import { OutfitRemovalReason } from './outfit-removal-reason.enum';
+import { OutfitStatusAction } from '../dal/entity/outfit-status-history.entity';
 import type { SearchGarmentDto } from './dto/search-garment.dto';
 import {
   buildActiveTagChips,
@@ -84,8 +87,17 @@ export class OutfitController {
   @Render('outfits/index')
   async index(
     @Req() req: FastifyRequest,
+    @I18n() i18n: I18nContext,
     @Query('sort') sort?: OutfitSort,
-    @Query() query: { tag?: string | string[]; keyword?: string } = {},
+    @Query()
+    query: {
+      tag?: string | string[];
+      keyword?: string;
+      archived?: string;
+      archiveReason?: string;
+      removed?: string;
+      removalReason?: string;
+    } = {},
   ) {
     const userId = this.userId(req);
     const parsedTags = parseTagStrings(query.tag);
@@ -97,6 +109,10 @@ export class OutfitController {
       this.outfitService.findAll(userId, sort, {
         tag: query.tag,
         keyword: query.keyword,
+        archived: query.archived,
+        archiveReason: query.archiveReason,
+        removed: query.removed,
+        removalReason: query.removalReason,
       }),
       this.outfitService.findAvailableTagGroups(userId),
     ]);
@@ -114,6 +130,22 @@ export class OutfitController {
         notes: outfit.notes,
         selfie: outfit.selfie,
         sortLabel: outfit.sortLabel,
+        archived: Boolean(outfit.archived),
+        archiveReason: outfit.archiveReason ?? null,
+        archiveReasonLabel: outfit.archiveReason
+          ? this.outfitService.resolveArchiveReasonLabel(
+              outfit.archiveReason,
+              i18n,
+            )
+          : null,
+        removed: Boolean(outfit.removed),
+        removalReason: outfit.removalReason ?? null,
+        removalReasonLabel: outfit.removalReason
+          ? this.outfitService.resolveRemovalReasonLabel(
+              outfit.removalReason,
+              i18n,
+            )
+          : null,
         garments: orderOutfitGarments(outfit),
         hasFlatLay: flatLay.hasFlatLay,
         flatLayItems: flatLay.items,
@@ -129,6 +161,21 @@ export class OutfitController {
       tagGroups,
       activeTags,
       activeTagKeys,
+      outfitArchiveReasons: this.buildOutfitArchiveReasons(i18n),
+      outfitRemovalReasons: this.buildOutfitRemovalReasons(i18n),
+      activeArchiveReasonLabel: query.archiveReason
+        ? this.outfitService.resolveArchiveReasonLabel(
+            query.archiveReason,
+            i18n,
+          )
+        : null,
+      activeRemovalReasonLabel: query.removalReason
+        ? this.outfitService.resolveRemovalReasonLabel(
+            query.removalReason,
+            i18n,
+          )
+        : null,
+      search: query,
     };
   }
 
@@ -329,6 +376,7 @@ export class OutfitController {
   async show(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: FastifyRequest,
+    @I18n() i18n: I18nContext,
   ) {
     const userId = this.userId(req);
     const outfit = await this.outfitService.findOne(id, userId);
@@ -340,6 +388,31 @@ export class OutfitController {
     const garments = orderOutfitGarments(outfit);
     const flatLay = buildFlatLayItems(outfit);
     const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
+    const statusHistory = [...outfit.statusHistory.getItems()]
+      .sort((a, b) => {
+        const diff = b.occurredAt.getTime() - a.occurredAt.getTime();
+        return diff !== 0 ? diff : b.id - a.id;
+      })
+      .map((entry) => ({
+        id: entry.id,
+        action: entry.action,
+        actionLabel: this.resolveHistoryActionLabel(entry.action, i18n),
+        reasonLabel: this.outfitService.resolveHistoryReasonLabel(
+          entry.action,
+          entry.reason,
+          i18n,
+        ),
+        note: entry.note ?? null,
+        occurredAtLabel: entry.occurredAt.toLocaleDateString(
+          i18n.lang || 'en-GB',
+          {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          },
+        ),
+      }));
+
     return {
       outfit,
       garments,
@@ -347,7 +420,34 @@ export class OutfitController {
       flatLayItems: flatLay.items,
       calendarEntries,
       wornDaysCount,
+      canHardDelete: wornDaysCount === 0,
       outfitTags,
+      archiveReasonLabel: this.outfitService.resolveArchiveReasonLabel(
+        outfit.archiveReason,
+        i18n,
+      ),
+      archivedAtLabel: outfit.archivedAt
+        ? outfit.archivedAt.toLocaleDateString(i18n.lang || 'en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : null,
+      removalReasonLabel: this.outfitService.resolveRemovalReasonLabel(
+        outfit.removalReason,
+        i18n,
+      ),
+      removedAtLabel: outfit.removedAt
+        ? outfit.removedAt.toLocaleDateString(i18n.lang || 'en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : null,
+      outfitArchiveReasons: this.buildOutfitArchiveReasons(i18n, false),
+      outfitRemovalReasons: this.buildOutfitRemovalReasons(i18n, false),
+      statusHistory,
+      todayDate: new Date().toISOString().slice(0, 10),
     };
   }
 
@@ -535,6 +635,48 @@ export class OutfitController {
     return reply.send();
   }
 
+  @Post(':id/archive')
+  async archive(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Body()
+    body?: { archiveReason?: string; occurredAt?: string; note?: string },
+  ) {
+    const reason = this.outfitService.parseArchiveReason(body?.archiveReason);
+    const occurredAt = this.parseOccurredAt(body?.occurredAt);
+    await this.outfitService.archive(
+      id,
+      this.userId(req),
+      reason,
+      occurredAt,
+      body?.note,
+    );
+    reply.header('HX-Redirect', '/outfits');
+    return reply.send();
+  }
+
+  @Post(':id/remove')
+  async removeFromOutfits(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Body()
+    body?: { removalReason?: string; occurredAt?: string; note?: string },
+  ) {
+    const reason = this.outfitService.parseRemovalReason(body?.removalReason);
+    const occurredAt = this.parseOccurredAt(body?.occurredAt);
+    await this.outfitService.removeFromOutfits(
+      id,
+      this.userId(req),
+      reason,
+      occurredAt,
+      body?.note,
+    );
+    reply.header('HX-Redirect', '/outfits');
+    return reply.send();
+  }
+
   @Delete(':id')
   @HttpCode(200)
   async remove(
@@ -545,5 +687,50 @@ export class OutfitController {
     await this.outfitService.remove(id, this.userId(req));
     reply.header('HX-Redirect', '/outfits');
     return reply.send();
+  }
+
+  private parseOccurredAt(raw?: string): Date | undefined {
+    if (!raw?.trim()) return undefined;
+    const parsed = new Date(raw.trim());
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  }
+
+  private buildOutfitArchiveReasons(
+    i18n: I18nContext,
+    includeAuto = true,
+  ) {
+    return Object.values(OutfitArchiveReason)
+      .filter((v) => includeAuto || v !== OutfitArchiveReason.GARMENT_ARCHIVED)
+      .map((value) => ({
+        value,
+        label:
+          this.outfitService.resolveArchiveReasonLabel(value, i18n) ?? value,
+      }));
+  }
+
+  private buildOutfitRemovalReasons(
+    i18n: I18nContext,
+    includeAuto = true,
+  ) {
+    return Object.values(OutfitRemovalReason)
+      .filter((v) => includeAuto || v !== OutfitRemovalReason.GARMENT_REMOVED)
+      .map((value) => ({
+        value,
+        label:
+          this.outfitService.resolveRemovalReasonLabel(value, i18n) ?? value,
+      }));
+  }
+
+  private resolveHistoryActionLabel(
+    action: OutfitStatusAction,
+    i18n: I18nContext,
+  ): string {
+    const keyMap: Record<OutfitStatusAction, string> = {
+      [OutfitStatusAction.ARCHIVED]: 'lang.ARCHIVED',
+      [OutfitStatusAction.UNARCHIVED]: 'lang.UNARCHIVED',
+      [OutfitStatusAction.REMOVED]: 'lang.REMOVED',
+      [OutfitStatusAction.RESTORED]: 'lang.RESTORED',
+    };
+    return i18n.t(keyMap[action]);
   }
 }

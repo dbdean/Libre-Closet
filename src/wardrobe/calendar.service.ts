@@ -145,16 +145,12 @@ export class CalendarService {
     return entry;
   }
 
-  /** Returns outfits the user may add to the calendar (respects auth scoping). */
+  /** Returns outfits the user may add to the calendar (excludes archived and removed). */
   async findOutfitsForUser(userId?: number): Promise<Outfit[]> {
-    if (userId != null) {
-      return this.outfitRepository.find(
-        { owner: { id: userId } },
-        { populate: ['garments', 'garments.photo'] },
-      );
-    }
+    const ownerWhere =
+      userId != null ? { owner: { id: userId } } : { owner: null };
     return this.outfitRepository.find(
-      { owner: null },
+      { ...ownerWhere, archived: false, removed: false },
       { populate: ['garments', 'garments.photo'] },
     );
   }

@@ -171,7 +171,7 @@
   {{#if hasFlatLay}}
   <div
     id="flatlay-show-canvas"
-    class="relative isolate aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-box bg-base-200/70 border border-base-300 mb-6"
+    class="relative isolate aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-box bg-base-200/70 mb-6 {{#if outfit.removed}}border-2 border-red-500/70{{else}}{{#if outfit.archived}}border-2 border-sky-500/70{{else}}border border-base-300{{/if}}{{/if}}"
   >
     {{#each flatLayItems}}
     <a
@@ -311,6 +311,7 @@
       <p class="text-sm text-base-content/40 italic">{{t 'lang.NEVER_WORN'}}</p>
       {{/if}}
 
+      {{#unless outfit.archived}}{{#unless outfit.removed}}
       <form
         method="POST"
         action="/calendar"
@@ -337,6 +338,7 @@
         </label>
         <button type="submit" class="btn btn-primary btn-sm">{{t 'lang.ASSIGN_DAY'}}</button>
       </form>
+      {{/unless}}{{/unless}}
       <script>
         (function () {
           const input = document.getElementById('outfit-assign-date');
@@ -352,9 +354,69 @@
     </div>
   </div>
 
+  {{!-- Status & History --}}
+  {{#if outfit.archived}}
+  <div class="card bg-base-100 shadow-sm border border-sky-500/40 mb-4">
+    <div class="card-body gap-2">
+      <div class="flex justify-between items-center">
+        <span class="text-base-content/60 text-sm">{{t 'lang.ARCHIVE_REASON'}}</span>
+        <span class="badge badge-info badge-sm font-medium">
+          {{#if archiveReasonLabel}}{{archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+        </span>
+      </div>
+      {{#if archivedAtLabel}}
+      <div class="flex justify-between">
+        <span class="text-base-content/60 text-sm">{{t 'lang.ARCHIVED_AT'}}</span>
+        <span class="font-medium text-sm">{{archivedAtLabel}}</span>
+      </div>
+      {{/if}}
+    </div>
+  </div>
+  {{/if}}
+  {{#if outfit.removed}}
+  <div class="card bg-base-100 shadow-sm border border-red-500/40 mb-4">
+    <div class="card-body gap-2">
+      <div class="flex justify-between items-center">
+        <span class="text-base-content/60 text-sm">{{t 'lang.REMOVAL_REASON'}}</span>
+        <span class="badge badge-error badge-sm font-medium">
+          {{#if removalReasonLabel}}{{removalReasonLabel}}{{else}}{{t 'lang.REMOVED'}}{{/if}}
+        </span>
+      </div>
+      {{#if removedAtLabel}}
+      <div class="flex justify-between">
+        <span class="text-base-content/60 text-sm">{{t 'lang.REMOVED_AT'}}</span>
+        <span class="font-medium text-sm">{{removedAtLabel}}</span>
+      </div>
+      {{/if}}
+    </div>
+  </div>
+  {{/if}}
+  {{#if statusHistory.length}}
+  <div class="card bg-base-100 shadow-sm mb-4">
+    <div class="card-body gap-2">
+      <h2 class="text-base-content/60 text-sm">{{t 'lang.STATUS_HISTORY'}}</h2>
+      <ul class="flex flex-col gap-2 text-sm">
+        {{#each statusHistory}}
+        <li class="flex flex-col gap-0.5 border-l-2 border-base-300 pl-3 py-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium">
+              {{this.actionLabel}}{{#if this.reasonLabel}} · {{this.reasonLabel}}{{/if}}
+            </span>
+            <span class="text-xs text-base-content/60">{{this.occurredAtLabel}}</span>
+          </div>
+          {{#if this.note}}
+          <p class="text-xs text-base-content/70">{{this.note}}</p>
+          {{/if}}
+        </li>
+        {{/each}}
+      </ul>
+    </div>
+  </div>
+  {{/if}}
+
   {{!-- Actions --}}
   <div class="divider"></div>
-  <div class="flex gap-3 justify-between items-center">
+  <div class="flex gap-3 justify-between items-center mb-4">
     <a href="/outfits/{{outfit.id}}/edit?returnTo=/outfits/{{outfit.id}}" class="btn btn-outline btn-sm">
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -394,6 +456,7 @@
       {{t 'lang.SHARE'}}
     </button>
 
+    {{#if canHardDelete}}
     <button
       hx-delete="/outfits/{{outfit.id}}"
       hx-confirm="{{t 'lang.CONFIRM_DELETE'}}"
@@ -415,6 +478,132 @@
       </svg>
       {{t 'lang.DELETE'}}
     </button>
+    {{/if}}
+  </div>
+
+  {{!-- Archive / Remove --}}
+  <div class="flex flex-col gap-3 mb-4">
+    {{#unless outfit.removed}}
+      {{#if outfit.archived}}
+      <button
+        class="btn btn-outline btn-sm w-full"
+        hx-post="/outfits/{{outfit.id}}/archive"
+        hx-confirm="{{t 'lang.CONFIRM_OUTFIT_UNARCHIVE'}}"
+      >
+        {{t 'lang.UNARCHIVE'}}
+      </button>
+      {{else}}
+      <button
+        type="button"
+        class="btn btn-outline btn-sm w-full"
+        onclick="document.getElementById('outfit-archive-modal').showModal()"
+      >
+        {{t 'lang.ARCHIVE'}}
+      </button>
+      <dialog id="outfit-archive-modal" class="modal modal-bottom sm:modal-middle">
+        <div class="modal-box">
+          <h3 class="font-bold text-lg mb-2">{{t 'lang.ARCHIVE'}}</h3>
+          <p class="text-sm text-base-content/70 mb-4">{{t 'lang.SELECT_OUTFIT_ARCHIVE_REASON'}}</p>
+          <form hx-post="/outfits/{{outfit.id}}/archive" class="flex flex-col gap-3">
+            {{#each outfitArchiveReasons}}
+            <label class="cursor-pointer flex items-center gap-3 p-2 rounded-lg border border-base-300 hover:bg-base-200">
+              <input
+                type="radio"
+                name="archiveReason"
+                value="{{this.value}}"
+                class="radio radio-sm radio-primary"
+                {{#ifEquals this.value 'seasonal'}}checked{{/ifEquals}}
+              />
+              <span class="text-sm font-medium">{{this.label}}</span>
+            </label>
+            {{/each}}
+            <div class="form-control mt-1">
+              <label class="label py-1"><span class="label-text text-xs">{{t 'lang.STATUS_DATE'}}</span></label>
+              <input type="date" name="occurredAt" value="{{todayDate}}" class="input input-bordered input-sm" />
+            </div>
+            <div class="form-control">
+              <label class="label py-1"><span class="label-text text-xs">{{t 'lang.STATUS_NOTE'}}</span></label>
+              <input type="text" name="note" placeholder="{{t 'lang.STATUS_NOTE_PLACEHOLDER'}}" class="input input-bordered input-sm" />
+            </div>
+            <div class="modal-action mt-4">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('outfit-archive-modal').close()">
+                {{t 'lang.CANCEL'}}
+              </button>
+              <button type="submit" class="btn btn-primary btn-sm">
+                {{t 'lang.CONFIRM_OUTFIT_ARCHIVE_BTN'}}
+              </button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+          <button>close</button>
+        </form>
+      </dialog>
+      {{/if}}
+    {{/unless}}
+
+    {{#if outfit.removed}}
+    <button
+      class="btn btn-outline btn-sm w-full"
+      hx-post="/outfits/{{outfit.id}}/remove"
+      hx-confirm="{{t 'lang.CONFIRM_OUTFIT_RESTORE'}}"
+    >
+      {{t 'lang.RESTORE'}}
+    </button>
+    {{else}}
+    <button
+      type="button"
+      class="btn btn-outline btn-warning btn-sm w-full"
+      onclick="document.getElementById('outfit-remove-modal').showModal()"
+    >
+      {{t 'lang.REMOVE'}}
+    </button>
+    <dialog id="outfit-remove-modal" class="modal modal-bottom sm:modal-middle">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-2">{{t 'lang.REMOVE'}}</h3>
+        <p class="text-sm text-base-content/70 mb-4">{{t 'lang.SELECT_OUTFIT_REMOVAL_REASON'}}</p>
+        <form hx-post="/outfits/{{outfit.id}}/remove" class="flex flex-col gap-3">
+          {{#each outfitRemovalReasons}}
+          <label class="cursor-pointer flex items-center gap-3 p-2 rounded-lg border border-base-300 hover:bg-base-200">
+            <input
+              type="radio"
+              name="removalReason"
+              value="{{this.value}}"
+              class="radio radio-sm radio-warning"
+              {{#ifEquals this.value 'retired'}}checked{{/ifEquals}}
+            />
+            <span class="text-sm font-medium">{{this.label}}</span>
+          </label>
+          {{/each}}
+          <div class="form-control mt-1">
+            <label class="label py-1"><span class="label-text text-xs">{{t 'lang.STATUS_DATE'}}</span></label>
+            <input type="date" name="occurredAt" value="{{todayDate}}" class="input input-bordered input-sm" />
+          </div>
+          <div class="form-control">
+            <label class="label py-1"><span class="label-text text-xs">{{t 'lang.STATUS_NOTE'}}</span></label>
+            <input type="text" name="note" placeholder="{{t 'lang.STATUS_NOTE_PLACEHOLDER'}}" class="input input-bordered input-sm" />
+          </div>
+          <div class="modal-action mt-4">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('outfit-remove-modal').close()">
+              {{t 'lang.CANCEL'}}
+            </button>
+            <button type="submit" class="btn btn-warning btn-sm">
+              {{t 'lang.CONFIRM_OUTFIT_REMOVE_BTN'}}
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+      </form>
+    </dialog>
+    {{/if}}
+
+    {{#unless canHardDelete}}
+    <p class="text-xs text-base-content/60 text-center">
+      {{t 'lang.OUTFIT_DELETE_BLOCKED_WORN'}}
+    </p>
+    {{/unless}}
   </div>
   {{#if outfit.selfie}}
     {{>maskEditorModal showPhotoForm=true hasPhoto=true captureMode="user"}}

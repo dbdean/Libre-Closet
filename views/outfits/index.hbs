@@ -12,11 +12,25 @@
   <div id="outfits-grid" class="flex flex-wrap gap-4 justify-center">
     {{#each outfits}}
     <div
-      class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow"
+      class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow {{#if this.removed}}border-2 border-red-500/70{{else}}{{#if this.archived}}border-2 border-sky-500/70{{/if}}{{/if}}"
     >
       <div class="card-body p-3 cursor-pointer" onclick="window.location = '/outfits/{{this.id}}'">
         <div class="flex items-center justify-between gap-2">
-          <a href="/outfits/{{this.id}}" class="card-title text-sm hover:underline truncate">{{this.name}}</a>
+          <div class="flex items-center gap-2 min-w-0">
+            <a href="/outfits/{{this.id}}" class="card-title text-sm hover:underline truncate">{{this.name}}</a>
+            {{#if this.removed}}
+            <span class="badge badge-error badge-xs shrink-0">
+              {{#if this.removalReasonLabel}}{{this.removalReasonLabel}}{{else}}{{t 'lang.REMOVED'}}{{/if}}
+            </span>
+            {{else}}
+              {{#if this.archived}}
+              <span class="badge badge-info badge-xs shrink-0">
+                {{#if this.archiveReasonLabel}}{{this.archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+              </span>
+              {{/if}}
+            {{/if}}
+          </div>
+          {{#unless this.archived}}{{#unless this.removed}}
           <button
             type="button"
             class="btn btn-ghost btn-xs btn-square shrink-0"
@@ -29,6 +43,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z" />
             </svg>
           </button>
+          {{/unless}}{{/unless}}
         </div>
         {{#if this.sortLabel}}
         <p class="text-xs text-base-content/60">{{this.sortLabel}}</p>
@@ -197,14 +212,53 @@
 {{!-- Fixed bottom filter, sort + search bar --}}
 <div class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 bg-base-100 border-t border-base-300 z-20 px-4 pt-2 pb-2">
   <div class="flex flex-wrap items-center gap-2 mb-2">
-    {{#if tagGroups.length}}
-    <button type="button" _="on click call #outfit-filter-modal.showModal()"
+    <button type="button" id="open-outfit-filter-modal-btn" _="on click call #outfit-filter-modal.showModal()"
       class="btn btn-ghost btn-xs gap-1">
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
       </svg>
       {{t 'lang.FILTERS'}}
     </button>
+
+    {{#if search.archiveReason}}
+    <a href="/outfits?keyword={{keyword}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{sort}}"
+      class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+      {{#if activeArchiveReasonLabel}}{{activeArchiveReasonLabel}}{{else}}{{search.archiveReason}}{{/if}} &times;
+    </a>
+    {{else}}
+      {{#ifEquals search.archived 'true'}}
+      <a href="/outfits?keyword={{keyword}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{sort}}"
+        class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+        {{t 'lang.ARCHIVED'}} &times;
+      </a>
+      {{else}}
+        {{#ifEquals search.archived 'all'}}
+        <a href="/outfits?keyword={{keyword}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{sort}}"
+          class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+          Including {{t 'lang.ARCHIVED'}} &times;
+        </a>
+        {{/ifEquals}}
+      {{/ifEquals}}
+    {{/if}}
+    {{#if search.removalReason}}
+    <a href="/outfits?keyword={{keyword}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{sort}}"
+      class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
+      {{#if activeRemovalReasonLabel}}{{activeRemovalReasonLabel}}{{else}}{{search.removalReason}}{{/if}} &times;
+    </a>
+    {{else}}
+      {{#ifEquals search.removed 'true'}}
+      <a href="/outfits?keyword={{keyword}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{sort}}"
+        class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
+        {{t 'lang.REMOVED'}} &times;
+      </a>
+      {{else}}
+        {{#ifEquals search.removed 'all'}}
+        <a href="/outfits?keyword={{keyword}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{sort}}"
+          class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
+          Including {{t 'lang.REMOVED'}} &times;
+        </a>
+        {{/ifEquals}}
+      {{/ifEquals}}
     {{/if}}
 
     {{#each activeTags}}
@@ -234,6 +288,10 @@
 
   {{!-- Search input row --}}
   <form method="get" action="/outfits" id="outfit-search-form" class="flex gap-2">
+    <input type="hidden" name="archived" id="outfit-active-archived" value="{{search.archived}}">
+    <input type="hidden" name="archiveReason" id="outfit-active-archive-reason" value="{{search.archiveReason}}">
+    <input type="hidden" name="removed" id="outfit-active-removed" value="{{search.removed}}">
+    <input type="hidden" name="removalReason" id="outfit-active-removal-reason" value="{{search.removalReason}}">
     {{#each activeTags}}
     <input type="hidden" name="tag" value="{{this.raw}}" class="active-tag-input">
     {{/each}}
@@ -348,6 +406,60 @@
 
     {{> tagFilterGroups tagGroups=tagGroups activeTagKeys=activeTagKeys inputName="modal-outfit-tag"}}
 
+    {{!-- Archived --}}
+    <div class="mb-5">
+      <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.ARCHIVED'}}</h4>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-outfit-status-field="archived"
+          data-status-state="exclude"
+          data-active-class="badge-info"
+          class="badge badge-info select-none cursor-pointer"
+        >
+          <span data-label-text class="line-through">{{t 'lang.ARCHIVED'}}</span>
+        </button>
+        {{#each outfitArchiveReasons}}
+        <button
+          type="button"
+          data-outfit-reason-field="archiveReason"
+          data-reason-value="{{this.value}}"
+          data-active-class="badge-info"
+          class="badge badge-outline select-none cursor-pointer"
+        >
+          <span data-label-text>{{this.label}}</span>
+        </button>
+        {{/each}}
+      </div>
+    </div>
+
+    {{!-- Removed --}}
+    <div class="mb-5">
+      <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.REMOVED'}}</h4>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-outfit-status-field="removed"
+          data-status-state="exclude"
+          data-active-class="badge-error"
+          class="badge badge-error select-none cursor-pointer"
+        >
+          <span data-label-text class="line-through">{{t 'lang.REMOVED'}}</span>
+        </button>
+        {{#each outfitRemovalReasons}}
+        <button
+          type="button"
+          data-outfit-reason-field="removalReason"
+          data-reason-value="{{this.value}}"
+          data-active-class="badge-error"
+          class="badge badge-outline select-none cursor-pointer"
+        >
+          <span data-label-text>{{this.label}}</span>
+        </button>
+        {{/each}}
+      </div>
+    </div>
+
     <div class="modal-action">
       <button type="button"
         class="btn btn-ghost btn-sm"
@@ -381,11 +493,105 @@
       if (activeKeys.has(cb.value)) cb.checked = true;
     });
 
+    function applyBtnVisual(btn, state) {
+      const textEl = btn.querySelector('[data-label-text]');
+      const activeClasses = (btn.dataset.activeClass || '').split(' ').filter(Boolean);
+      btn.classList.remove('badge-outline', ...activeClasses);
+      if (state === 'include') {
+        btn.classList.add(...activeClasses);
+        textEl?.classList.remove('line-through');
+      } else if (state === 'exclude') {
+        btn.classList.add(...activeClasses);
+        textEl?.classList.add('line-through');
+      } else {
+        btn.classList.add('badge-outline');
+        textEl?.classList.remove('line-through');
+      }
+    }
+
+    const archivedInput = document.getElementById('outfit-active-archived');
+    const archiveReasonInput = document.getElementById('outfit-active-archive-reason');
+    const removedInput = document.getElementById('outfit-active-removed');
+    const removalReasonInput = document.getElementById('outfit-active-removal-reason');
+
+    document.querySelectorAll('button[data-outfit-status-field]').forEach((btn) => {
+      const field = btn.dataset.outfitStatusField;
+      const val = field === 'archived' ? (archivedInput?.value || '') : (removedInput?.value || '');
+      const initialState = val === 'true' ? 'include' : val === 'all' ? 'off' : 'exclude';
+      btn.dataset.statusState = initialState;
+      applyBtnVisual(btn, initialState);
+
+      btn.addEventListener('click', () => {
+        const cur = btn.dataset.statusState || 'exclude';
+        const next = cur === 'exclude' ? 'off' : cur === 'off' ? 'include' : 'exclude';
+        btn.dataset.statusState = next;
+        applyBtnVisual(btn, next);
+        if (next === 'exclude') {
+          const rField = field === 'archived' ? 'archiveReason' : 'removalReason';
+          document.querySelectorAll(`button[data-outfit-reason-field='${rField}']`).forEach((rBtn) => {
+            rBtn.dataset.filterState = 'off';
+            applyBtnVisual(rBtn, 'off');
+          });
+        }
+      });
+    });
+
+    document.querySelectorAll('button[data-outfit-reason-field]').forEach((btn) => {
+      const field = btn.dataset.outfitReasonField;
+      const val = btn.dataset.reasonValue || '';
+      const activeVal = field === 'archiveReason' ? (archiveReasonInput?.value || '') : (removalReasonInput?.value || '');
+      const initialState = activeVal === val ? 'include' : 'off';
+      btn.dataset.filterState = initialState;
+      applyBtnVisual(btn, initialState);
+
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.filterState === 'include' ? 'off' : 'include';
+        document.querySelectorAll(`button[data-outfit-reason-field='${field}']`).forEach((other) => {
+          other.dataset.filterState = 'off';
+          applyBtnVisual(other, 'off');
+        });
+        btn.dataset.filterState = next;
+        applyBtnVisual(btn, next);
+        const sField = field === 'archiveReason' ? 'archived' : 'removed';
+        const sBtn = document.querySelector(`button[data-outfit-status-field='${sField}']`);
+        if (sBtn) {
+          const sNext = next === 'include' ? 'include' : 'exclude';
+          sBtn.dataset.statusState = sNext;
+          applyBtnVisual(sBtn, sNext);
+        }
+      });
+    });
+
     window.__syncOutfitTagFilters = function (apply) {
       const form = document.getElementById('outfit-search-form');
       if (!form) return;
       form.querySelectorAll('.active-tag-input').forEach((el) => el.remove());
-      if (!apply) return;
+      if (!apply) {
+        if (archivedInput) archivedInput.value = '';
+        if (archiveReasonInput) archiveReasonInput.value = '';
+        if (removedInput) removedInput.value = '';
+        if (removalReasonInput) removalReasonInput.value = '';
+        document.querySelectorAll('button[data-outfit-status-field]').forEach((btn) => {
+          btn.dataset.statusState = 'exclude';
+          applyBtnVisual(btn, 'exclude');
+        });
+        document.querySelectorAll('button[data-outfit-reason-field]').forEach((btn) => {
+          btn.dataset.filterState = 'off';
+          applyBtnVisual(btn, 'off');
+        });
+        return;
+      }
+
+      const aReason = document.querySelector("button[data-outfit-reason-field='archiveReason'][data-filter-state='include']")?.dataset.reasonValue || '';
+      const aState = document.querySelector("button[data-outfit-status-field='archived']")?.dataset.statusState || 'exclude';
+      if (archivedInput) archivedInput.value = aReason ? 'true' : aState === 'include' ? 'true' : aState === 'off' ? 'all' : '';
+      if (archiveReasonInput) archiveReasonInput.value = aReason;
+
+      const rReason = document.querySelector("button[data-outfit-reason-field='removalReason'][data-filter-state='include']")?.dataset.reasonValue || '';
+      const rState = document.querySelector("button[data-outfit-status-field='removed']")?.dataset.statusState || 'exclude';
+      if (removedInput) removedInput.value = rReason ? 'true' : rState === 'include' ? 'true' : rState === 'off' ? 'all' : '';
+      if (removalReasonInput) removalReasonInput.value = rReason;
+
       document.querySelectorAll("button[data-tag-input-name='modal-outfit-tag']").forEach((btn) => {
         const state = btn.dataset.filterState || 'off';
         if (state === 'off') return;
