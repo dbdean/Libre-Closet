@@ -13,6 +13,10 @@ import { Subject } from 'rxjs';
 import { AppService } from './app.service';
 import { I18n, I18nContext } from 'nestjs-i18n';
 import { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  LAST_ROUTE_COOKIE,
+  resolveLastRouteCookie,
+} from './last-route.util';
 
 @Controller()
 export class AppController {
@@ -23,10 +27,16 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Get()
-  index(@I18n() i18n: I18nContext, @Res() reply: FastifyReply): any {
+  index(
+    @I18n() i18n: I18nContext,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ): any {
     const locals = (reply as any).locals ?? {};
     if (locals.user) {
-      return reply.redirect('/wardrobe', 302);
+      const cookies = request?.cookies as Record<string, string> | undefined;
+      const target = resolveLastRouteCookie(cookies?.[LAST_ROUTE_COOKIE]);
+      return reply.redirect(target, 302);
     }
     return reply.view('index', {
       layout: 'layout',
