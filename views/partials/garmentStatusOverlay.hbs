@@ -34,7 +34,7 @@
 {{else if archived}}
 <div class="pointer-events-none absolute inset-0 z-10 flex items-start justify-end {{#if flatlay}}p-[14%]{{else}}{{#ifEquals size 'lg'}}p-5{{else}}p-2.5{{/ifEquals}}{{/if}}">
   <span
-    class="rounded-full bg-base-100 text-gray-700 border-2 border-gray-700 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
+    class="rounded-full bg-base-100 text-sky-600 border-2 border-sky-600 shadow-sm flex items-center justify-center {{#ifEquals size 'lg'}}size-9{{else}}size-6{{/ifEquals}}"
     {{#if flatlay}}style="transform: scale(calc(1 / {{#if scale}}{{scale}}{{else}}1{{/if}})) rotate(calc(-1 * {{#if rotation}}{{rotation}}{{else}}0{{/if}}deg));"{{/if}}
   >
     {{#ifEquals archiveReason 'lent_out'}}

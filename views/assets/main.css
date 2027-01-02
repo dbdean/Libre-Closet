@@ -34,10 +34,10 @@ and response bandwidth/latency. */
 
 /* ── Garment lifecycle visual states ───────────────────────────────────── */
 .garment-archived-img {
-  filter: saturate(0.55) brightness(1.12) contrast(0.85) drop-shadow(0 0 3px rgba(55, 65, 81, 1)) drop-shadow(0 0 8px rgba(55, 65, 81, 0.85)) drop-shadow(0 0 14px rgba(55, 65, 81, 0.5));
+  filter: saturate(0.45) brightness(1.16) contrast(0.82) drop-shadow(0 0 3px rgba(14, 165, 233, 1)) drop-shadow(0 0 8px rgba(56, 189, 248, 0.85)) drop-shadow(0 0 14px rgba(56, 189, 248, 0.55));
 }
 .garment-removed-img {
-  filter: saturate(0.55) brightness(1.12) contrast(0.85) drop-shadow(0 0 3px rgba(220, 38, 38, 1)) drop-shadow(0 0 8px rgba(220, 38, 38, 0.85)) drop-shadow(0 0 14px rgba(220, 38, 38, 0.5));
+  filter: saturate(0.45) brightness(1.16) contrast(0.82) drop-shadow(0 0 3px rgba(220, 38, 38, 1)) drop-shadow(0 0 8px rgba(220, 38, 38, 0.85)) drop-shadow(0 0 14px rgba(220, 38, 38, 0.5));
 }
 /* 
  * pulltorefresh.js styling to pin refresh UI elements
