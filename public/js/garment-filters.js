@@ -97,15 +97,15 @@ export function initGarmentFilters({
     });
 
     const reasonSet = new Set(data.archiveReasons || []);
-    modal.querySelectorAll("input[name='modal-archive-reason']").forEach((radio) => {
-      const available = radio.checked || reasonSet.has(radio.value);
-      radio.closest('label')?.classList.toggle('!hidden', !available);
+    modal.querySelectorAll("button[data-reason-field='archiveReason']").forEach((btn) => {
+      const available = btn.dataset.filterState === 'include' || reasonSet.has(btn.dataset.reasonValue);
+      btn.classList.toggle('!hidden', !available);
     });
 
     const removalReasonSet = new Set(data.removalReasons || []);
-    modal.querySelectorAll("input[name='modal-removal-reason']").forEach((radio) => {
-      const available = radio.checked || removalReasonSet.has(radio.value);
-      radio.closest('label')?.classList.toggle('!hidden', !available);
+    modal.querySelectorAll("button[data-reason-field='removalReason']").forEach((btn) => {
+      const available = btn.dataset.filterState === 'include' || removalReasonSet.has(btn.dataset.reasonValue);
+      btn.classList.toggle('!hidden', !available);
     });
   }
 
@@ -117,19 +117,28 @@ export function initGarmentFilters({
     if (keyword) params.set('keyword', keyword);
     const ownerId = form.querySelector('input[name="ownerId"]')?.value;
     if (ownerId) params.set('ownerId', ownerId);
-    const checkedReason = modal.querySelector("input[name='modal-archive-reason']:checked")?.value;
-    if (checkedReason) {
+    const archivedBtn = modal.querySelector("button[data-status-field='archived']");
+    const archivedState = archivedBtn?.dataset.statusState || 'exclude';
+    const activeArchiveReason = modal.querySelector("button[data-reason-field='archiveReason'][data-filter-state='include']")?.dataset.reasonValue || '';
+    if (activeArchiveReason) {
       params.set('archived', 'true');
-      params.set('archiveReason', checkedReason);
-    } else if (modal.querySelector("input[name='modal-archived']:checked")) {
+      params.set('archiveReason', activeArchiveReason);
+    } else if (archivedState === 'include') {
       params.set('archived', 'true');
+    } else if (archivedState === 'off') {
+      params.set('archived', 'all');
     }
-    const checkedRemovalReason = modal.querySelector("input[name='modal-removal-reason']:checked")?.value;
-    if (checkedRemovalReason) {
+
+    const removedBtn = modal.querySelector("button[data-status-field='removed']");
+    const removedState = removedBtn?.dataset.statusState || 'exclude';
+    const activeRemovalReason = modal.querySelector("button[data-reason-field='removalReason'][data-filter-state='include']")?.dataset.reasonValue || '';
+    if (activeRemovalReason) {
       params.set('removed', 'true');
-      params.set('removalReason', checkedRemovalReason);
-    } else if (modal.querySelector("input[name='modal-removed']:checked")) {
+      params.set('removalReason', activeRemovalReason);
+    } else if (removedState === 'include') {
       params.set('removed', 'true');
+    } else if (removedState === 'off') {
+      params.set('removed', 'all');
     }
     modal.querySelectorAll('button[data-filter-field]').forEach((btn) => {
       const state = btn.dataset.filterState || 'off';
@@ -174,21 +183,31 @@ export function initGarmentFilters({
       return;
     }
 
-    const checkedReason = modal.querySelector("input[name='modal-archive-reason']:checked")?.value || '';
+    const activeArchiveReasonBtn = modal.querySelector("button[data-reason-field='archiveReason'][data-filter-state='include']");
+    const archivedBtn = modal.querySelector("button[data-status-field='archived']");
+    const archivedState = archivedBtn?.dataset.statusState || 'exclude';
+    const checkedReason = activeArchiveReasonBtn?.dataset.reasonValue || '';
     const isArchived = checkedReason
       ? 'true'
-      : modal.querySelector("input[name='modal-archived']:checked")
+      : archivedState === 'include'
         ? 'true'
-        : '';
+        : archivedState === 'off'
+          ? 'all'
+          : '';
     if (archivedInput) archivedInput.value = isArchived;
     if (archiveReasonInput) archiveReasonInput.value = checkedReason;
 
-    const checkedRemovalReason = modal.querySelector("input[name='modal-removal-reason']:checked")?.value || '';
+    const activeRemovalReasonBtn = modal.querySelector("button[data-reason-field='removalReason'][data-filter-state='include']");
+    const removedBtn = modal.querySelector("button[data-status-field='removed']");
+    const removedState = removedBtn?.dataset.statusState || 'exclude';
+    const checkedRemovalReason = activeRemovalReasonBtn?.dataset.reasonValue || '';
     const isRemoved = checkedRemovalReason
       ? 'true'
-      : modal.querySelector("input[name='modal-removed']:checked")
+      : removedState === 'include'
         ? 'true'
-        : '';
+        : removedState === 'off'
+          ? 'all'
+          : '';
     if (removedInput) removedInput.value = isRemoved;
     if (removalReasonInput) removalReasonInput.value = checkedRemovalReason;
 
@@ -269,40 +288,38 @@ export function initGarmentFilters({
       });
     });
 
-    const checkedReason = modal.querySelector("input[name='modal-archive-reason']:checked");
-    const archivedCb = modal.querySelector("input[name='modal-archived']:checked");
-    if (checkedReason) {
-      const reasonLabel =
-        checkedReason.closest('label')?.querySelector('span')?.textContent?.trim() ||
-        checkedReason.value;
-      createChip(reasonLabel, 'badge-warning', false, () => {
-        checkedReason.checked = false;
-        const cb = modal.querySelector("input[name='modal-archived']");
-        if (cb) cb.checked = false;
+    const activeArchiveReasonBtn = modal.querySelector("button[data-reason-field='archiveReason'][data-filter-state='include']");
+    const archivedBtn = modal.querySelector("button[data-status-field='archived']");
+    const archivedState = archivedBtn?.dataset.statusState || 'exclude';
+    if (activeArchiveReasonBtn) {
+      const reasonLabel = activeArchiveReasonBtn.querySelector('[data-label-text]')?.textContent?.trim() || activeArchiveReasonBtn.dataset.reasonValue;
+      createChip(reasonLabel, 'badge-info', false, () => {
+        applyFilterBtnVisual(activeArchiveReasonBtn, 'off');
+        if (archivedBtn) applyStatusBtnVisual(archivedBtn, 'exclude');
         submitAfterRemove();
       });
-    } else if (archivedCb) {
-      createChip('Archived', 'badge-warning', false, () => {
-        archivedCb.checked = false;
+    } else if (archivedState === 'include' || archivedState === 'off') {
+      const label = archivedState === 'off' ? 'Including Archived' : 'Archived';
+      createChip(label, 'badge-info', false, () => {
+        if (archivedBtn) applyStatusBtnVisual(archivedBtn, 'exclude');
         submitAfterRemove();
       });
     }
 
-    const checkedRemovalReason = modal.querySelector("input[name='modal-removal-reason']:checked");
-    const removedCb = modal.querySelector("input[name='modal-removed']:checked");
-    if (checkedRemovalReason) {
-      const reasonLabel =
-        checkedRemovalReason.closest('label')?.querySelector('span')?.textContent?.trim() ||
-        checkedRemovalReason.value;
-      createChip(reasonLabel, 'badge-neutral', false, () => {
-        checkedRemovalReason.checked = false;
-        const cb = modal.querySelector("input[name='modal-removed']");
-        if (cb) cb.checked = false;
+    const activeRemovalReasonBtn = modal.querySelector("button[data-reason-field='removalReason'][data-filter-state='include']");
+    const removedBtn = modal.querySelector("button[data-status-field='removed']");
+    const removedState = removedBtn?.dataset.statusState || 'exclude';
+    if (activeRemovalReasonBtn) {
+      const reasonLabel = activeRemovalReasonBtn.querySelector('[data-label-text]')?.textContent?.trim() || activeRemovalReasonBtn.dataset.reasonValue;
+      createChip(reasonLabel, 'badge-error', false, () => {
+        applyFilterBtnVisual(activeRemovalReasonBtn, 'off');
+        if (removedBtn) applyStatusBtnVisual(removedBtn, 'exclude');
         submitAfterRemove();
       });
-    } else if (removedCb) {
-      createChip('Removed', 'badge-neutral', false, () => {
-        removedCb.checked = false;
+    } else if (removedState === 'include' || removedState === 'off') {
+      const label = removedState === 'off' ? 'Including Removed' : 'Removed';
+      createChip(label, 'badge-error', false, () => {
+        if (removedBtn) applyStatusBtnVisual(removedBtn, 'exclude');
         submitAfterRemove();
       });
     }
@@ -355,29 +372,61 @@ export function initGarmentFilters({
     }
   });
 
-  const archivedCheckbox = modal.querySelector("input[name='modal-archived']");
-  if (archivedCheckbox && !archivedCheckbox.dataset.filterBound) {
-    archivedCheckbox.dataset.filterBound = '1';
-    archivedCheckbox.addEventListener('change', refreshAvailableFilters);
+  function applyStatusBtnVisual(btn, state) {
+    btn.dataset.statusState = state;
+    applyFilterBtnVisual(btn, state);
   }
 
-  modal.querySelectorAll("input[name='modal-archive-reason']").forEach((radio) => {
-    if (!radio.dataset.filterBound) {
-      radio.dataset.filterBound = '1';
-      radio.addEventListener('change', refreshAvailableFilters);
+  const archivedInputVal = document.getElementById(archivedInputId)?.value || '';
+  const archiveReasonVal = document.getElementById(archiveReasonInputId)?.value || '';
+  const removedInputVal = document.getElementById(removedInputId)?.value || '';
+  const removalReasonVal = document.getElementById(removalReasonInputId)?.value || '';
+
+  modal.querySelectorAll('button[data-status-field]').forEach((btn) => {
+    const field = btn.dataset.statusField;
+    const val = field === 'archived' ? archivedInputVal : removedInputVal;
+    const initialState = val === 'true' ? 'include' : val === 'all' ? 'off' : 'exclude';
+    applyStatusBtnVisual(btn, initialState);
+
+    if (!btn.dataset.statusBound) {
+      btn.dataset.statusBound = '1';
+      btn.addEventListener('click', () => {
+        const cur = btn.dataset.statusState || 'exclude';
+        const next = cur === 'exclude' ? 'off' : cur === 'off' ? 'include' : 'exclude';
+        applyStatusBtnVisual(btn, next);
+        if (next === 'exclude') {
+          const reasonField = field === 'archived' ? 'archiveReason' : 'removalReason';
+          modal.querySelectorAll(`button[data-reason-field='${reasonField}']`).forEach((rBtn) => {
+            applyFilterBtnVisual(rBtn, 'off');
+          });
+        }
+        refreshAvailableFilters();
+      });
     }
   });
 
-  const removedCheckbox = modal.querySelector("input[name='modal-removed']");
-  if (removedCheckbox && !removedCheckbox.dataset.filterBound) {
-    removedCheckbox.dataset.filterBound = '1';
-    removedCheckbox.addEventListener('change', refreshAvailableFilters);
-  }
+  modal.querySelectorAll('button[data-reason-field]').forEach((btn) => {
+    const field = btn.dataset.reasonField;
+    const val = btn.dataset.reasonValue || '';
+    const activeVal = field === 'archiveReason' ? archiveReasonVal : removalReasonVal;
+    applyFilterBtnVisual(btn, activeVal === val ? 'include' : 'off');
 
-  modal.querySelectorAll("input[name='modal-removal-reason']").forEach((radio) => {
-    if (!radio.dataset.filterBound) {
-      radio.dataset.filterBound = '1';
-      radio.addEventListener('change', refreshAvailableFilters);
+    if (!btn.dataset.reasonBound) {
+      btn.dataset.reasonBound = '1';
+      btn.addEventListener('click', () => {
+        const cur = btn.dataset.filterState || 'off';
+        const next = cur === 'include' ? 'off' : 'include';
+        modal.querySelectorAll(`button[data-reason-field='${field}']`).forEach((other) => {
+          applyFilterBtnVisual(other, 'off');
+        });
+        applyFilterBtnVisual(btn, next);
+        const statusField = field === 'archiveReason' ? 'archived' : 'removed';
+        const statusBtn = modal.querySelector(`button[data-status-field='${statusField}']`);
+        if (statusBtn) {
+          applyStatusBtnVisual(statusBtn, next === 'include' ? 'include' : 'exclude');
+        }
+        refreshAvailableFilters();
+      });
     }
   });
 
@@ -452,8 +501,11 @@ export function initGarmentFilters({
   if (clearBtn && !clearBtn.dataset.filterBound) {
     clearBtn.dataset.filterBound = '1';
     clearBtn.addEventListener('click', () => {
-      modal.querySelectorAll("input[name='modal-archived'], input[name='modal-archive-reason'], input[name='modal-removed'], input[name='modal-removal-reason']").forEach((el) => {
-        el.checked = false;
+      modal.querySelectorAll('button[data-status-field]').forEach((btn) => {
+        applyStatusBtnVisual(btn, 'exclude');
+      });
+      modal.querySelectorAll('button[data-reason-field]').forEach((btn) => {
+        applyFilterBtnVisual(btn, 'off');
       });
       window.__resetTagFilterStates?.('modal-tag');
       modal.querySelectorAll('button[data-filter-field]').forEach((btn) => {

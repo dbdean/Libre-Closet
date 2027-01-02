@@ -205,14 +205,23 @@ export class GarmentService {
   ): FilterQuery<Garment> {
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const validRemovalReason = this.parseRemovalReason(dto.removalReason);
+    const archivedFilter: FilterQuery<Garment> =
+      dto.archived === 'true'
+        ? { archived: true }
+        : dto.archived === 'all'
+          ? {}
+          : { archived: false };
+    const removedFilter: FilterQuery<Garment> =
+      dto.removed === 'true'
+        ? { removed: true }
+        : dto.removed === 'all'
+          ? {}
+          : { removed: false };
     const statusConditions: FilterQuery<Garment> = validRemovalReason
       ? { removed: true, removalReason: validRemovalReason }
       : validArchiveReason
-        ? { archived: true, removed: false, archiveReason: validArchiveReason }
-        : {
-            ...(dto.archived !== 'true' ? { archived: false } : {}),
-            ...(dto.removed !== 'true' ? { removed: false } : {}),
-          };
+        ? { archived: true, archiveReason: validArchiveReason, ...removedFilter }
+        : { ...archivedFilter, ...removedFilter };
     const parsedTags = this.parseTagStrings(dto.tag);
     const andConditions: FilterQuery<Garment>[] = [
       ...this.buildFieldFilterConditions('category', dto.category, false),

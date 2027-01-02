@@ -103,26 +103,44 @@
     </a>
     {{/each}}
     {{#if search.archiveReason}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+      class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
       {{#if activeArchiveReasonLabel}}{{activeArchiveReasonLabel}}{{else}}{{search.archiveReason}}{{/if}} &times;
     </a>
-    {{else if search.archived}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
-      {{t 'lang.ARCHIVED'}} &times;
-    </a>
+    {{else}}
+      {{#ifEquals search.archived 'true'}}
+      <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+        class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+        {{t 'lang.ARCHIVED'}} &times;
+      </a>
+      {{else}}
+        {{#ifEquals search.archived 'all'}}
+        <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+          class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+          Including {{t 'lang.ARCHIVED'}} &times;
+        </a>
+        {{/ifEquals}}
+      {{/ifEquals}}
     {{/if}}
     {{#if search.removalReason}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&removed={{search.removed}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+      class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
       {{#if activeRemovalReasonLabel}}{{activeRemovalReasonLabel}}{{else}}{{search.removalReason}}{{/if}} &times;
     </a>
-    {{else if search.removed}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
-      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
-      {{t 'lang.REMOVED'}} &times;
-    </a>
+    {{else}}
+      {{#ifEquals search.removed 'true'}}
+      <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+        class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
+        {{t 'lang.REMOVED'}} &times;
+      </a>
+      {{else}}
+        {{#ifEquals search.removed 'all'}}
+        <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+          class="badge badge-error badge-sm gap-1 cursor-pointer no-underline">
+          Including {{t 'lang.REMOVED'}} &times;
+        </a>
+        {{/ifEquals}}
+      {{/ifEquals}}
     {{/if}}
     {{#each activeTags}}
     <a href="{{this.removeUrl}}"
