@@ -173,32 +173,7 @@
     id="flatlay-show-canvas"
     class="relative isolate aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-box border border-base-300 mb-6 {{#if outfit.removed}}bg-red-500/10{{else}}{{#if outfit.archived}}bg-sky-500/10{{else}}bg-base-200/70{{/if}}{{/if}}"
   >
-    {{#each flatLayItems}}
-    <a
-      href="/wardrobe/{{garment.id}}"
-      title="{{garment.name}}"
-      data-x="{{position.x}}"
-      data-y="{{position.y}}"
-      data-rotation="{{rotation}}"
-      data-scale="{{scale}}"
-      data-garment-name="{{garment.name}}"
-      class="flatlay-collage-item pointer-events-none absolute w-[38%] block"
-      style="left: calc({{position.x}} / 10 * 1%); top: calc({{position.y}} / 10 * 1%); z-index: {{zIndex}}; transform: translate(-50%, -50%) rotate({{rotation}}deg) scale({{scale}}); transform-origin: center center;"
-    >
-      {{#if garment.photo}}
-      <img
-        src="/file/nobg/{{garment.photo.fileName}}"
-        alt="{{garment.name}}"
-        class="block w-full aspect-square object-contain drop-shadow-sm transition-[filter] duration-100 {{#if garment.archived}}garment-archived-img{{else if garment.removed}}garment-removed-img{{/if}}"
-      />
-      {{else}}
-      <div class="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-xs text-base-content/60 text-center p-2">
-        {{garment.name}}
-      </div>
-      {{/if}}
-      {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason flatlay=true scale=scale rotation=rotation}}
-    </a>
-    {{/each}}
+    {{> outfit_flatlay_collage items=flatLayItems linkItems=true}}
     <span
       id="flatlay-hover-label"
       class="hidden pointer-events-none absolute bottom-2 left-2 z-[999] badge badge-neutral badge-sm shadow-md opacity-90"
@@ -220,33 +195,18 @@
       class="flex flex-col items-center gap-1 w-24"
     >
       <div class="relative size-20 rounded-box overflow-hidden shadow-sm">
-        {{#if this.photo}}
-        <img
-          src="/file/nobg/{{this.photo.fileName}}"
-          alt="{{this.name}}"
-          class="size-20 rounded-box object-cover {{#if this.archived}}garment-archived-img{{else if this.removed}}garment-removed-img{{/if}}"
-        />
-        {{else}}
-        <div
-          class="size-20 rounded-box bg-base-200 flex items-center justify-center"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke-width="1.5"
-            stroke="currentColor"
-            class="size-8 text-base-content/30"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.251 2.251 0 0 1 2.012 1.244l.256.512a2.251 2.251 0 0 0 2.013 1.244h3.218a2.251 2.251 0 0 0 2.013-1.244l.256-.512a2.251 2.251 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3"
-            />
-          </svg>
-        </div>
-        {{/if}}
-        {{> garmentStatusOverlay archived=this.archived archiveReason=this.archiveReason removed=this.removed removalReason=this.removalReason size="sm"}}
+        {{> garmentImage
+          photoFileName=this.photo.fileName
+          alt=this.name
+          imgClass="size-20 rounded-box object-cover"
+          fallbackClass="size-20 rounded-box bg-base-200 flex items-center justify-center"
+          fallbackIconClass="size-8 text-base-content/30"
+          archived=this.archived
+          archiveReason=this.archiveReason
+          removed=this.removed
+          removalReason=this.removalReason
+          size="sm"
+        }}
       </div>
       <span class="text-xs text-center line-clamp-2 leading-tight"
         >{{this.name}}</span

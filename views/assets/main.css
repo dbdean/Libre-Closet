@@ -40,6 +40,60 @@ and response bandwidth/latency. */
   filter: saturate(0.45) brightness(1.16) contrast(0.82) drop-shadow(0 0 2px rgba(220, 38, 38, 0.85)) drop-shadow(0 0 5px rgba(220, 38, 38, 0.5));
 }
 
+.garment-status-overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0.625rem;
+}
+.garment-status-overlay--lg {
+  padding: 1.25rem;
+}
+.garment-status-overlay--flatlay {
+  padding: 14%;
+}
+.garment-status-overlay--tint {
+  box-shadow: inset 0 0 0 2px rgba(220, 38, 38, 0.6);
+}
+
+.garment-status-badge {
+  border-radius: 9999px;
+  background-color: var(--color-base-100);
+  border: 2px solid currentColor;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.garment-status-badge--lg {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.garment-status-badge--removed {
+  color: #dc2626;
+}
+.garment-status-badge--archived {
+  color: #0284c7;
+}
+.garment-status-badge--flatlay {
+  transform: scale(calc(1 / var(--flatlay-scale, 1))) rotate(calc(-1 * var(--flatlay-rotation, 0) * 1deg));
+}
+
+.garment-status-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.garment-status-icon--lg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 /* ── Outfits list: skip off-screen layout/paint & per-thumbnail drop-shadow ── */
 #outfits-grid .outfit-card {
   content-visibility: auto;

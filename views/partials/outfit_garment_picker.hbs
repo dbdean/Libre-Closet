@@ -10,6 +10,9 @@
     data-garment-name="{{this.name}}"
     data-garment-photo="{{this.photo}}"
     data-garment-archived="{{#if this.archived}}1{{/if}}"
+    data-garment-archive-reason="{{this.archiveReason}}"
+    data-garment-removed="{{#if this.removed}}1{{/if}}"
+    data-garment-removal-reason="{{this.removalReason}}"
     _="on click
        js(me)
          const cat = me.dataset.category;
@@ -17,9 +20,12 @@
          const name = me.dataset.garmentName;
          const photo = me.dataset.garmentPhoto || null;
          const archived = me.dataset.garmentArchived === '1';
+         const archiveReason = me.dataset.garmentArchiveReason || null;
+         const removed = me.dataset.garmentRemoved === '1';
+         const removalReason = me.dataset.garmentRemovalReason || null;
          if (document.getElementById('flatlay-canvas')) {
            document.dispatchEvent(new CustomEvent('flatlay:add-garment', {
-             detail: { garmentId: id, category: cat, name, photo, archived }
+             detail: { garmentId: id, category: cat, name, photo, archived, archiveReason, removed, removalReason }
            }));
          } else {
            htmx.ajax('GET', '/outfits/row-fragment?category=' + encodeURIComponent(cat) + '&garmentId=' + encodeURIComponent(id), {target: '#outfit-rows-list', swap: 'beforeend'});
@@ -28,33 +34,20 @@
        end"
   >
     <figure class="relative aspect-square bg-base-200 w-full">
-      {{#if this.photo}}
-      <img
-        src="{{this.photo}}"
-        alt="{{this.name}}"
-        loading="lazy"
-        decoding="async"
-        class="object-cover w-full h-full {{#if this.archived}}garment-archived-img{{/if}}"
-      />
-      {{else}}
-      <div class="flex items-center justify-center w-full h-full text-base-content/30">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1"
-          stroke="currentColor"
-          class="size-10"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.251 2.251 0 0 1 2.012 1.244l.256.512a2.251 2.251 0 0 0 2.013 1.244h3.218a2.251 2.251 0 0 0 2.013-1.244l.256-.512a2.251 2.251 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3"
-          />
-        </svg>
-      </div>
-      {{/if}}
-      {{> garmentStatusOverlay archived=this.archived archiveReason=this.archiveReason size="sm"}}
+      {{> garmentImage
+        src=this.photo
+        alt=this.name
+        lazy=true
+        imgClass="object-cover w-full h-full"
+        fallbackClass="flex items-center justify-center w-full h-full text-base-content/30"
+        fallbackStrokeWidth="1"
+        fallbackIconClass="size-10"
+        archived=this.archived
+        archiveReason=this.archiveReason
+        removed=this.removed
+        removalReason=this.removalReason
+        size="sm"
+      }}
     </figure>
     <div class="p-2 flex flex-col gap-0.5 min-w-0">
       <span class="text-xs font-medium truncate">{{this.name}}</span>

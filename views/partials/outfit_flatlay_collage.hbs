@@ -1,23 +1,53 @@
 {{#each items}}
+{{#if ../linkItems}}
+<a
+  href="/wardrobe/{{garment.id}}{{#if ../viewOwner}}?ownerId={{../viewOwner}}{{/if}}"
+  title="{{garment.name}}"
+  data-x="{{position.x}}"
+  data-y="{{position.y}}"
+  data-rotation="{{rotation}}"
+  data-scale="{{scale}}"
+  data-garment-name="{{garment.name}}"
+  class="flatlay-collage-item pointer-events-none absolute w-[38%] block"
+  style="left: calc({{position.x}} / 10 * 1%); top: calc({{position.y}} / 10 * 1%); z-index: {{zIndex}}; transform: translate(-50%, -50%) rotate({{rotation}}deg) scale({{scale}}); transform-origin: center center;"
+>
+  {{> garmentImage
+    photoFileName=garment.photo.fileName
+    alt=garment.name
+    imgClass="block w-full aspect-square object-contain drop-shadow-sm transition-[filter] duration-100"
+    fallbackClass="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-xs text-base-content/60 text-center p-2"
+    fallbackText=garment.name
+    archived=garment.archived
+    archiveReason=garment.archiveReason
+    removed=garment.removed
+    removalReason=garment.removalReason
+    flatlay=true
+    scale=scale
+    rotation=rotation
+  }}
+</a>
+{{else}}
 <div
   class="absolute w-[38%]"
   style="left: calc({{position.x}} / 10 * 1%); top: calc({{position.y}} / 10 * 1%); z-index: {{zIndex}}; transform: translate(-50%, -50%) rotate({{rotation}}deg) scale({{scale}}); transform-origin: center center;"
 >
-  {{#if garment.photo}}
-  <img
-    src="/file/nobg/{{garment.photo.fileName}}"
-    alt="{{garment.name}}"
-    loading="lazy"
-    decoding="async"
-    class="block w-full aspect-square object-contain drop-shadow-sm {{#if garment.archived}}garment-archived-img{{else if garment.removed}}garment-removed-img{{/if}}"
-  />
-  {{else}}
-  <div class="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-[10px] text-base-content/50 text-center p-1">
-    {{garment.name}}
-  </div>
-  {{/if}}
-  {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason flatlay=true scale=scale rotation=rotation}}
+  {{> garmentImage
+    photoFileName=garment.photo.fileName
+    alt=garment.name
+    lazy=true
+    imgClass="block w-full aspect-square object-contain drop-shadow-sm"
+    fallbackClass="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-[10px] text-base-content/50 text-center p-1"
+    fallbackText=garment.name
+    archived=garment.archived
+    archiveReason=garment.archiveReason
+    removed=garment.removed
+    removalReason=garment.removalReason
+    flatlay=true
+    scale=scale
+    rotation=rotation
+  }}
 </div>
+{{/if}}
 {{/each}}
 {{#if selfie}}
 <img

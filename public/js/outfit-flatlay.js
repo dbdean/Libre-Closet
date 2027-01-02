@@ -1,3 +1,8 @@
+import {
+  garmentImageStatusClass,
+  createGarmentStatusOverlay,
+} from './garment-status.js';
+
 const CATEGORY_DEFAULTS = {
   tops: { x: 420, y: 310, scale: 1.05, zIndex: 20 },
   outerwear: { x: 640, y: 330, scale: 1.05, zIndex: 30 },
@@ -49,7 +54,9 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
     name: it.name || `Garment #${it.garmentId}`,
     photo: it.photo || null,
     archived: Boolean(it.archived),
+    archiveReason: it.archiveReason ?? null,
     removed: Boolean(it.removed),
+    removalReason: it.removalReason ?? null,
     position: {
       x: clamp(Number(it.position?.x ?? 500), 0, 1000),
       y: clamp(Number(it.position?.y ?? 500), 0, 1000),
@@ -119,6 +126,8 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
     el.style.top = `${item.position.y / 10}%`;
     el.style.zIndex = String(item.zIndex);
     el.style.transform = `translate(-50%, -50%) rotate(${item.rotation}deg) scale(${item.scale})`;
+    el.style.setProperty('--flatlay-scale', String(item.scale));
+    el.style.setProperty('--flatlay-rotation', String(item.rotation));
   }
 
   function render() {
@@ -143,20 +152,19 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
         img.src = item.photo;
         img.alt = item.name;
         img.draggable = false;
-        const statusClass = item.removed
-          ? 'garment-removed-img'
-          : item.archived
-            ? 'garment-archived-img'
-            : '';
+        const statusClass = garmentImageStatusClass(item);
         img.className = `block w-full aspect-square object-contain pointer-events-none select-none drop-shadow-sm ${statusClass}`;
         el.appendChild(img);
       } else {
         const fallback = document.createElement('div');
         fallback.className =
-          'aspect-square w-full rounded-box bg-base-300/90 flex items-center justify-center p-2 text-xs text-center text-base-content/70 pointer-events-none';
+          `aspect-square w-full rounded-box bg-base-300/90 flex items-center justify-center p-2 text-xs text-center text-base-content/70 pointer-events-none ${garmentImageStatusClass(item)}`;
         fallback.textContent = item.name;
         el.appendChild(fallback);
       }
+
+      const statusOverlay = createGarmentStatusOverlay(item, { flatlay: true });
+      if (statusOverlay) el.appendChild(statusOverlay);
 
       if (isSelected) {
         const handle = document.createElement('button');
@@ -314,7 +322,16 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
     render();
   });
 
-  function addGarment({ garmentId, category, name, photo, archived, removed }) {
+  function addGarment({
+    garmentId,
+    category,
+    name,
+    photo,
+    archived,
+    archiveReason,
+    removed,
+    removalReason,
+  }) {
     const id = Number(garmentId);
     if (!Number.isInteger(id) || id <= 0) return;
     const existing = items.find((it) => it.garmentId === id);
@@ -330,7 +347,9 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
       name: name || `Garment #${id}`,
       photo: photo || null,
       archived: Boolean(archived),
+      archiveReason: archiveReason ?? null,
       removed: Boolean(removed),
+      removalReason: removalReason ?? null,
       ...transform,
     });
     selectedId = id;

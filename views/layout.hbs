@@ -176,6 +176,7 @@ https://nestjs-i18n.com/quick-start --}}
     hx-swap="outerHTML"
     class="h-screen flex flex-col"
   >
+    {{> garmentStatusSymbols}}
     {{! Caution: Triple brackets in handlebarsjs disables auto-escaping and may
     pose a XSS risk with HTMX. However the exception to this rule is when
     loading hbs rendered content which is pre-santized by the handlebars
