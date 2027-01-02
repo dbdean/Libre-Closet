@@ -511,6 +511,10 @@ export class OutfitController {
       garmentId: item.garment.id,
       category: item.category,
       name: item.garment.name || `Garment #${item.garment.id}`,
+      archived: Boolean(item.garment.archived),
+      archiveReason: item.garment.archiveReason ?? null,
+      removed: Boolean(item.garment.removed),
+      removalReason: item.garment.removalReason ?? null,
       photo: item.garment.photo
         ? `/file/nobg/${item.garment.photo.fileName}`
         : null,

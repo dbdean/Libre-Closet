@@ -9,15 +9,17 @@
     data-garment-id="{{this.id}}"
     data-garment-name="{{this.name}}"
     data-garment-photo="{{this.photo}}"
+    data-garment-archived="{{#if this.archived}}1{{/if}}"
     _="on click
        js(me)
          const cat = me.dataset.category;
          const id = Number(me.dataset.garmentId);
          const name = me.dataset.garmentName;
          const photo = me.dataset.garmentPhoto || null;
+         const archived = me.dataset.garmentArchived === '1';
          if (document.getElementById('flatlay-canvas')) {
            document.dispatchEvent(new CustomEvent('flatlay:add-garment', {
-             detail: { garmentId: id, category: cat, name, photo }
+             detail: { garmentId: id, category: cat, name, photo, archived }
            }));
          } else {
            htmx.ajax('GET', '/outfits/row-fragment?category=' + encodeURIComponent(cat) + '&garmentId=' + encodeURIComponent(id), {target: '#outfit-rows-list', swap: 'beforeend'});
