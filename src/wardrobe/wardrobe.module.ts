@@ -1,6 +1,7 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
 import { Garment } from '../dal/entity/garment.entity';
+import { GarmentStatusHistory } from '../dal/entity/garment-status-history.entity';
 import { Outfit } from '../dal/entity/outfit.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { User } from '../dal/entity/user.entity';
@@ -20,7 +21,13 @@ import { WeatherModule } from '../weather/weather.module';
     AuthModule,
     FileModule,
     WardrobeShareModule,
-    MikroOrmModule.forFeature([Garment, Outfit, OutfitCalendar, User]),
+    MikroOrmModule.forFeature([
+      Garment,
+      GarmentStatusHistory,
+      Outfit,
+      OutfitCalendar,
+      User,
+    ]),
     WeatherModule,
   ],
   controllers: [WardrobeController, OutfitController, CalendarController],

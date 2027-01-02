@@ -4,19 +4,22 @@ import {
   Enum,
   ManyToMany,
   ManyToOne,
+  OneToMany,
   OneToOne,
   PrimaryKey,
   Property,
   type Ref,
 } from '@mikro-orm/core';
 import { File } from './file.entity';
+import { GarmentStatusHistory } from './garment-status-history.entity';
 import { Outfit } from './outfit.entity';
 import { ShareableId } from './shareableId.entity';
 import { User } from './user.entity';
 import { GarmentColor } from '../../wardrobe/garment-color.enum';
 import { ArchiveReason } from '../../wardrobe/archive-reason.enum';
+import { RemovalReason } from '../../wardrobe/removal-reason.enum';
 
-export { GarmentColor, ArchiveReason };
+export { GarmentColor, ArchiveReason, RemovalReason };
 
 @Entity()
 export class Garment extends ShareableId {
@@ -49,6 +52,19 @@ export class Garment extends ShareableId {
 
   @Enum({ items: () => ArchiveReason, nullable: true })
   public archiveReason?: ArchiveReason;
+
+  @Property({ type: Date, nullable: true })
+  public archivedAt?: Date;
+
+  @Property({ default: false })
+  public removed = false;
+
+  @Enum({ items: () => RemovalReason, nullable: true })
+  public removalReason?: RemovalReason;
+
+  @Property({ type: Date, nullable: true })
+  public removedAt?: Date;
+
   @Property({ nullable: true, columnType: 'text' })
   public washingDetails?: string;
 
@@ -68,4 +84,7 @@ export class Garment extends ShareableId {
 
   @ManyToMany(() => Outfit, (outfit) => outfit.garments)
   public outfits = new Collection<Outfit>(this);
+
+  @OneToMany(() => GarmentStatusHistory, (h) => h.garment)
+  public statusHistory = new Collection<GarmentStatusHistory>(this);
 }

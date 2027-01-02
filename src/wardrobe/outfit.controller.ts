@@ -143,11 +143,18 @@ export class OutfitController {
     @Query('returnTo') returnTo?: string,
     @Query('returnToWeek') returnToWeek?: string,
   ) {
-    const [outfit, garments] = await Promise.all([
+    const [outfit, allGarments] = await Promise.all([
       this.outfitService.findOne(id, this.userId(req)),
-      this.garmentService.findAll(this.userId(req)),
+      this.garmentService.findAll(this.userId(req), {
+        archived: 'true',
+        removed: 'true',
+      }),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
+    const selectedSet = new Set(selectedGarmentIds);
+    const garments = allGarments.filter(
+      (g) => (!g.archived && !g.removed) || selectedSet.has(g.id),
+    );
     return {
       outfit,
       returnTo: returnTo || `/outfits/${id}`,

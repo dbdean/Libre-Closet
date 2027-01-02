@@ -8,4 +8,6 @@ export interface SearchGarmentDto {
   size?: string;
   archived?: string;
   archiveReason?: string;
+  removed?: string;
+  removalReason?: string;
 }
