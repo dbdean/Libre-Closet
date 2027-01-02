@@ -38,6 +38,10 @@ import {
   formatTagsForView,
   parseTagStrings,
 } from './tag.util';
+import {
+  OUTFITS_PREFS_COOKIE,
+  buildOutfitsPrefsRedirectUrl,
+} from './outfits-prefs.util';
 
 @UseGuards(ConditionalAuthGuard)
 @Controller('outfits')
@@ -84,13 +88,14 @@ export class OutfitController {
   }
 
   @Get()
-  @Render('outfits/index')
   async index(
     @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
     @I18n() i18n: I18nContext,
     @Query('sort') sort?: OutfitSort,
     @Query()
     query: {
+      sort?: string;
       tag?: string | string[];
       keyword?: string;
       archived?: string;
@@ -99,6 +104,15 @@ export class OutfitController {
       removalReason?: string;
     } = {},
   ) {
+    const cookies = req.cookies as Record<string, string> | undefined;
+    const redirectUrl = buildOutfitsPrefsRedirectUrl(
+      query,
+      cookies?.[OUTFITS_PREFS_COOKIE],
+    );
+    if (redirectUrl) {
+      return reply.redirect(redirectUrl, 302);
+    }
+
     const userId = this.userId(req);
     const parsedTags = parseTagStrings(query.tag);
     const { activeTags, activeTagKeys } = buildActiveTagChips(
@@ -155,7 +169,7 @@ export class OutfitController {
         extraWornDaysCount: Math.max(0, allWornDays.length - wornDays.length),
       };
     });
-    return {
+    const viewData = {
       outfits,
       sort: sort || 'newest',
       keyword: query.keyword?.trim() || '',
@@ -178,6 +192,7 @@ export class OutfitController {
         : null,
       search: query,
     };
+    return reply.view('outfits/index', viewData);
   }
 
   @Get('new')
