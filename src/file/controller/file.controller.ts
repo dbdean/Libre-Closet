@@ -78,10 +78,10 @@ export class FileController {
     const stream = await this.fileService.getNobgVariant(fileName);
     if (!stream) {
       return reply
-        .header('Cache-Control', 'private, max-age=300, stale-while-revalidate=86400')
+        .header('Cache-Control', 'private, max-age=3600, stale-while-revalidate=604800')
         .redirect(`/file/${fileName}`, 302);
     }
-    reply.header('Cache-Control', 'private, max-age=300, stale-while-revalidate=86400');
+    reply.header('Cache-Control', 'private, max-age=3600, stale-while-revalidate=604800');
     // Log stream errors, but don't try to re-send if headers are already in flight
     stream.on('error', (err) => {
       this.logger.error(err);
