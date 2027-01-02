@@ -434,22 +434,30 @@ export class OutfitService {
     const garments = outfit.garments?.getItems?.() ?? [];
     const hasRemovedGarment = garments.some((g) => g.removed);
     const hasArchivedGarment = garments.some((g) => g.archived);
+    const isExplicitlyRemoved =
+      outfit.removed &&
+      outfit.removalReason !== OutfitRemovalReason.GARMENT_REMOVED;
+    const isExplicitlyArchived =
+      outfit.archived &&
+      outfit.archiveReason !== OutfitArchiveReason.GARMENT_ARCHIVED;
 
-    if (outfit.removed || hasRemovedGarment) {
+    if (isExplicitlyRemoved || hasRemovedGarment) {
       return {
         archived: false,
         archiveReason: undefined,
         removed: true,
-        removalReason:
-          outfit.removalReason ?? OutfitRemovalReason.GARMENT_REMOVED,
+        removalReason: isExplicitlyRemoved
+          ? outfit.removalReason
+          : OutfitRemovalReason.GARMENT_REMOVED,
       };
     }
 
-    if (outfit.archived || hasArchivedGarment) {
+    if (isExplicitlyArchived || hasArchivedGarment) {
       return {
         archived: true,
-        archiveReason:
-          outfit.archiveReason ?? OutfitArchiveReason.GARMENT_ARCHIVED,
+        archiveReason: isExplicitlyArchived
+          ? outfit.archiveReason
+          : OutfitArchiveReason.GARMENT_ARCHIVED,
         removed: false,
         removalReason: undefined,
       };

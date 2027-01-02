@@ -186,4 +186,47 @@ describe('OutfitService lifecycle (archive, remove, delete)', () => {
     expect((await service.findAll(10, 'newest', { archived: 'true' })).map((o) => o.id)).toEqual([2]);
     expect((await service.findAll(10, 'newest', { removed: 'true' })).map((o) => o.id)).toEqual([3]);
   });
+
+  it('ignores stale garment_removed and garment_archived flags on outfits whose garments are now active', () => {
+    const staleRemoved = {
+      id: 10,
+      archived: false,
+      removed: true,
+      removalReason: OutfitRemovalReason.GARMENT_REMOVED,
+      garments: { getItems: () => [{ archived: false, removed: false }] },
+    } as any;
+    const staleArchived = {
+      id: 11,
+      archived: true,
+      archiveReason: OutfitArchiveReason.GARMENT_ARCHIVED,
+      removed: false,
+      garments: { getItems: () => [{ archived: false, removed: false }] },
+    } as any;
+    const explicitlyRemoved = {
+      id: 12,
+      archived: false,
+      removed: true,
+      removalReason: OutfitRemovalReason.RETIRED,
+      garments: { getItems: () => [{ archived: false, removed: false }] },
+    } as any;
+
+    expect(service.getEffectiveStatus(staleRemoved)).toEqual({
+      archived: false,
+      archiveReason: undefined,
+      removed: false,
+      removalReason: undefined,
+    });
+    expect(service.getEffectiveStatus(staleArchived)).toEqual({
+      archived: false,
+      archiveReason: undefined,
+      removed: false,
+      removalReason: undefined,
+    });
+    expect(service.getEffectiveStatus(explicitlyRemoved)).toEqual({
+      archived: false,
+      archiveReason: undefined,
+      removed: true,
+      removalReason: OutfitRemovalReason.RETIRED,
+    });
+  });
 });
