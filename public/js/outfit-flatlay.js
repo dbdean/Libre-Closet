@@ -141,7 +141,12 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
         img.src = item.photo;
         img.alt = item.name;
         img.draggable = false;
-        img.className = 'block w-full aspect-square object-contain pointer-events-none select-none drop-shadow-sm';
+        const statusClass = item.removed
+          ? 'garment-removed-img'
+          : item.archived
+            ? 'garment-archived-img'
+            : '';
+        img.className = `block w-full aspect-square object-contain pointer-events-none select-none drop-shadow-sm ${statusClass}`;
         el.appendChild(img);
       } else {
         const fallback = document.createElement('div');
@@ -307,7 +312,7 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
     render();
   });
 
-  function addGarment({ garmentId, category, name, photo }) {
+  function addGarment({ garmentId, category, name, photo, archived, removed }) {
     const id = Number(garmentId);
     if (!Number.isInteger(id) || id <= 0) return;
     const existing = items.find((it) => it.garmentId === id);
@@ -322,6 +327,8 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
       category: category || 'other',
       name: name || `Garment #${id}`,
       photo: photo || null,
+      archived: Boolean(archived),
+      removed: Boolean(removed),
       ...transform,
     });
     selectedId = id;
