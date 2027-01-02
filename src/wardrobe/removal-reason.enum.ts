@@ -4,5 +4,6 @@ export enum RemovalReason {
   DONATED = 'donated',
   DISPOSED = 'disposed',
   LOST = 'lost',
+  REPURPOSED = 'repurposed',
   OTHER = 'other',
 }

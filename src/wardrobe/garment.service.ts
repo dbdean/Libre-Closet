@@ -1139,6 +1139,7 @@ export class GarmentService {
       [RemovalReason.DONATED]: 'lang.REMOVAL_REASON_DONATED',
       [RemovalReason.DISPOSED]: 'lang.REMOVAL_REASON_DISPOSED',
       [RemovalReason.LOST]: 'lang.REMOVAL_REASON_LOST',
+      [RemovalReason.REPURPOSED]: 'lang.REMOVAL_REASON_REPURPOSED',
       [RemovalReason.OTHER]: 'lang.REMOVAL_REASON_OTHER',
     };
     const key = keyMap[reason as RemovalReason];

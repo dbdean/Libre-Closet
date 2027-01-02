@@ -164,6 +164,7 @@
   "REMOVAL_REASON_DONATED": "Donated",
   "REMOVAL_REASON_DISPOSED": "Disposed / Thrown Out",
   "REMOVAL_REASON_LOST": "Lost / Stolen",
+  "REMOVAL_REASON_REPURPOSED": "Repurposed / Upcycled",
   "REMOVAL_REASON_OTHER": "Other",
   "SELECT_REMOVAL_REASON": "Why is this garment leaving your wardrobe? It will remain in existing outfits.",
   "CONFIRM_REMOVE_BTN": "Remove Garment",

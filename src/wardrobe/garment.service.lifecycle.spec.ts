@@ -193,24 +193,36 @@ describe('GarmentService lifecycle (archive, remove, delete)', () => {
       expect.any(Object),
     );
 
-    await service.findAll(10, { archived: 'true' });
+    await service.findAll(10, { archived: 'all' });
     expect(garmentRepo.find).toHaveBeenLastCalledWith(
       { owner: { id: 10 }, removed: false },
       expect.any(Object),
     );
 
-    await service.findAll(10, { removed: 'true' });
+    await service.findAll(10, { archived: 'true' });
+    expect(garmentRepo.find).toHaveBeenLastCalledWith(
+      { owner: { id: 10 }, archived: true, removed: false },
+      expect.any(Object),
+    );
+
+    await service.findAll(10, { removed: 'all' });
     expect(garmentRepo.find).toHaveBeenLastCalledWith(
       { owner: { id: 10 }, archived: false },
       expect.any(Object),
     );
 
-    await service.findAll(10, { removalReason: RemovalReason.SOLD });
+    await service.findAll(10, { removed: 'true' });
+    expect(garmentRepo.find).toHaveBeenLastCalledWith(
+      { owner: { id: 10 }, archived: false, removed: true },
+      expect.any(Object),
+    );
+
+    await service.findAll(10, { removalReason: RemovalReason.REPURPOSED });
     expect(garmentRepo.find).toHaveBeenLastCalledWith(
       {
         owner: { id: 10 },
         removed: true,
-        removalReason: RemovalReason.SOLD,
+        removalReason: RemovalReason.REPURPOSED,
       },
       expect.any(Object),
     );
