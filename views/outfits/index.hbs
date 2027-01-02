@@ -12,7 +12,7 @@
   <div id="outfits-grid" class="flex flex-wrap gap-4 justify-center">
     {{#each outfits}}
     <div
-      class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow {{#if this.removed}}border-2 border-red-500/70{{else}}{{#if this.archived}}border-2 border-sky-500/70{{/if}}{{/if}}"
+      class="card bg-base-100 w-96 shadow-sm hover:shadow-md transition-shadow"
     >
       <div class="card-body p-3 cursor-pointer" onclick="window.location = '/outfits/{{this.id}}'">
         <div class="flex items-center justify-between gap-2">
@@ -80,7 +80,7 @@
         {{#if this.hasFlatLay}}
         <a
           href="/outfits/{{this.id}}"
-          class="relative isolate block aspect-square w-full overflow-hidden rounded-box bg-base-200/70 mt-1"
+          class="relative isolate block aspect-square w-full overflow-hidden rounded-box mt-1 {{#if this.removed}}bg-red-500/10{{else}}{{#if this.archived}}bg-sky-500/10{{else}}bg-base-200/70{{/if}}{{/if}}"
         >
           {{> outfit_flatlay_collage items=this.flatLayItems selfie=this.selfie name=this.name}}
         </a>

@@ -451,10 +451,10 @@
         {{#each garmentOutfits}}
         <a
           href="/outfits/{{this.id}}"
-          class="flex flex-col gap-1.5 p-2 rounded-box bg-base-200/50 hover:bg-base-200 transition-colors no-underline min-w-0"
+          class="flex flex-col gap-1.5 p-2 rounded-box transition-colors no-underline min-w-0 {{#if this.removed}}bg-red-500/10 hover:bg-red-500/15{{else}}{{#if this.archived}}bg-sky-500/10 hover:bg-sky-500/15{{else}}bg-base-200/50 hover:bg-base-200{{/if}}{{/if}}"
         >
           {{#if this.hasFlatLay}}
-          <div class="relative isolate aspect-square w-full overflow-hidden rounded-box bg-base-200/70">
+          <div class="relative isolate aspect-square w-full overflow-hidden rounded-box {{#if this.removed}}bg-red-500/10{{else}}{{#if this.archived}}bg-sky-500/10{{else}}bg-base-200/70{{/if}}{{/if}}">
             {{> outfit_flatlay_collage items=this.flatLayItems selfie=this.selfie name=this.name}}
           </div>
           {{else}}

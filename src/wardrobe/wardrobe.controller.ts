@@ -932,11 +932,20 @@ export class WardrobeController {
         }
       }
       const flatLay = buildFlatLayItems(o);
+      const items = o.garments?.getItems?.() ?? [];
+      const effectiveRemoved = Boolean(
+        o.removed || items.some((g: any) => g.removed),
+      );
+      const effectiveArchived =
+        !effectiveRemoved &&
+        Boolean(o.archived || items.some((g: any) => g.archived));
       return {
         id: o.id,
         name: o.name?.trim() ? o.name : null,
         notes: o.notes ?? null,
         wornText,
+        archived: effectiveArchived,
+        removed: effectiveRemoved,
         selfie: o.selfie ? { fileName: o.selfie.fileName } : null,
         hasFlatLay: flatLay.hasFlatLay,
         flatLayItems: flatLay.items,
