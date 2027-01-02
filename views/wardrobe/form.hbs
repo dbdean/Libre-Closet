@@ -127,6 +127,38 @@
         {{/each}}
       </select>
     </div>
+    <div class="form-control">
+      <label class="label"><span class="label-text">{{t 'lang.ARCHIVED_AT'}}</span></label>
+      <input
+        type="date"
+        name="archivedAt"
+        class="input input-bordered"
+        value="{{archivedAtInput}}"
+      />
+    </div>
+    {{/if}}
+
+    {{#if garment.removed}}
+    <div class="form-control">
+      <label class="label"><span class="label-text">{{t 'lang.REMOVAL_REASON'}}</span></label>
+      <select name="removalReason" class="select select-bordered">
+        <option value="">{{t 'lang.REMOVED'}}</option>
+        {{#each removalReasons}}
+        <option value="{{this.value}}" {{#ifEquals this.value ../garment.removalReason}}selected{{/ifEquals}}>
+          {{this.label}}
+        </option>
+        {{/each}}
+      </select>
+    </div>
+    <div class="form-control">
+      <label class="label"><span class="label-text">{{t 'lang.REMOVED_AT'}}</span></label>
+      <input
+        type="date"
+        name="removedAt"
+        class="input input-bordered"
+        value="{{removedAtInput}}"
+      />
+    </div>
     {{/if}}
 
     <div class="form-control">

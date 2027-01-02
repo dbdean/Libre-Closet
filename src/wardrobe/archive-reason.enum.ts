@@ -1,7 +1,7 @@
 export enum ArchiveReason {
   IN_STORAGE = 'in_storage',
+  LENT_OUT = 'lent_out',
   WISHLIST = 'wishlist',
-  SOLD = 'sold',
-  GIVEN_AWAY = 'given_away',
-  DISPOSED = 'disposed',
+  IN_REPAIR = 'in_repair',
+  OTHER = 'other',
 }

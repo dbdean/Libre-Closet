@@ -26,4 +26,6 @@ export interface SearchGarmentDto {
   archiveReason?: string;
   sort?: GarmentSort;
   tag?: string | string[];
+  removed?: string;
+  removalReason?: string;
 }

@@ -13,6 +13,8 @@ export interface UpdateGarmentDto {
   cost?: number | string;
   archiveReason?: string;
   tags?: string | string[];
-  files?: AsyncIterableIterator<MultipartFile>;
+  archivedAt?: string;
+  removalReason?: string;
+  removedAt?: string;  files?: AsyncIterableIterator<MultipartFile>;
   crop?: { x: number; y: number; size: number };
 }

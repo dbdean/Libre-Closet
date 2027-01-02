@@ -21,6 +21,8 @@ import { Payload } from '../auth/dto/payload.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
 import { ArchiveReason } from './archive-reason.enum';
+import { RemovalReason } from './removal-reason.enum';
+import { GarmentStatusAction } from '../dal/entity/garment-status-history.entity';
 import { GarmentService } from './garment.service';
 import { CalendarService } from './calendar.service';
 import { formatTagChipValue, formatTagRaw } from './tag.util';
@@ -169,13 +171,21 @@ export class WardrobeController {
       label: this.garmentService.resolveCategoryLabel(value, i18n),
     }));
     const archiveReasons = this.buildArchiveReasons(i18n);
+    const removalReasons = this.buildRemovalReasons(i18n);
     const activeArchiveReasonLabel = query.archiveReason
       ? this.garmentService.resolveArchiveReasonLabel(query.archiveReason, i18n)
+      : undefined;
+    const activeRemovalReasonLabel = query.removalReason
+      ? this.garmentService.resolveRemovalReasonLabel(query.removalReason, i18n)
       : undefined;
     for (const g of garments) {
       if (g.archiveReason) {
         (g as unknown as { archiveReasonLabel?: string }).archiveReasonLabel =
           this.garmentService.resolveArchiveReasonLabel(g.archiveReason, i18n);
+      }
+      if (g.removalReason) {
+        (g as unknown as { removalReasonLabel?: string }).removalReasonLabel =
+          this.garmentService.resolveRemovalReasonLabel(g.removalReason, i18n);
       }
     }
     const activeParsedTags = this.garmentService.parseTagStrings(query.tag);
@@ -221,10 +231,12 @@ export class WardrobeController {
       availableSizes: filters.sizes,
       initialAvailableFilters,
       archiveReasons,
+      removalReasons,
       activeArchiveReasonLabel,
       tagGroups: filters.tagGroups,
       activeTags,
       activeTagKeys: activeTags.map((t) => t.raw),
+      activeRemovalReasonLabel,
       search: query,
       activeCategoryChips,
       activeColorChips,
@@ -428,6 +440,31 @@ export class WardrobeController {
           : '— (never worn)'
         : undefined;
 
+    const statusHistory = [...garment.statusHistory.getItems()]
+      .sort((a, b) => {
+        const diff = b.occurredAt.getTime() - a.occurredAt.getTime();
+        return diff !== 0 ? diff : b.id - a.id;
+      })
+      .map((entry) => ({
+        id: entry.id,
+        action: entry.action,
+        actionLabel: this.resolveHistoryActionLabel(entry.action, i18n),
+        reasonLabel: this.garmentService.resolveHistoryReasonLabel(
+          entry.action,
+          entry.reason,
+          i18n,
+        ),
+        note: entry.note ?? null,
+        occurredAtLabel: entry.occurredAt.toLocaleDateString(
+          i18n.lang || 'en-GB',
+          {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          },
+        ),
+      }));
+
     return {
       garment,
       garmentTags,
@@ -445,9 +482,32 @@ export class WardrobeController {
         garment.archiveReason,
         i18n,
       ),
+      archivedAtLabel: garment.archivedAt
+        ? garment.archivedAt.toLocaleDateString(i18n.lang || 'en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : null,
+      removalReasonLabel: this.garmentService.resolveRemovalReasonLabel(
+        garment.removalReason,
+        i18n,
+      ),
+      removedAtLabel: garment.removedAt
+        ? garment.removedAt.toLocaleDateString(i18n.lang || 'en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : null,
       archiveReasons: this.buildArchiveReasons(i18n),
+      removalReasons: this.buildRemovalReasons(i18n),
+      statusHistory,
+      todayDate: new Date().toISOString().slice(0, 10),
       canEdit,
       canDelete,
+      canHardDelete: canDelete && garment.outfits.length === 0,
+      inOutfitCount: garment.outfits.length,
       canClone,
       viewOwner: viewOwner ?? null,
       justCreated: created === '1',
@@ -518,6 +578,13 @@ export class WardrobeController {
       colorValues: colorEnumValues,
       customColors,
       archiveReasons: this.buildArchiveReasons(i18n),
+      removalReasons: this.buildRemovalReasons(i18n),
+      archivedAtInput: garment.archivedAt
+        ? garment.archivedAt.toISOString().slice(0, 10)
+        : '',
+      removedAtInput: garment.removedAt
+        ? garment.removedAt.toISOString().slice(0, 10)
+        : '',
       viewOwner: viewOwner ?? null,
     };
   }
@@ -626,6 +693,9 @@ export class WardrobeController {
       cost?: string;
       archiveReason?: string;
       tags?: string | string[];
+      archivedAt?: string;
+      removalReason?: string;
+      removedAt?: string;
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -653,6 +723,9 @@ export class WardrobeController {
         cost: body.cost,
         archiveReason: body.archiveReason,
         tags: body.tags ?? [],
+        archivedAt: body.archivedAt,
+        removalReason: body.removalReason,
+        removedAt: body.removedAt,
       },
       viewOwner ?? userId,
       userId,
@@ -747,7 +820,8 @@ export class WardrobeController {
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
     @Query('ownerId') ownerId: string | undefined,
-    @Body() body?: { archiveReason?: string },
+    @Body()
+    body?: { archiveReason?: string; occurredAt?: string; note?: string },
   ) {
     const userId = this.userId(req);
     const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
@@ -758,10 +832,54 @@ export class WardrobeController {
     }
 
     const reason = this.garmentService.parseArchiveReason(body?.archiveReason);
-    await this.garmentService.archive(id, userId, reason);
+    const occurredAt = this.parseOccurredAt(body?.occurredAt);
+    await this.garmentService.archive(
+      id,
+      userId,
+      reason,
+      occurredAt,
+      body?.note,
+    );
     const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
     reply.header('HX-Redirect', `/wardrobe${redirectSuffix}`);
     return reply.send();
+  }
+
+  @Post(':id/remove')
+  async removeFromWardrobe(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Query('ownerId') ownerId: string | undefined,
+    @Body()
+    body?: { removalReason?: string; occurredAt?: string; note?: string },
+  ) {
+    const userId = this.userId(req);
+    const viewOwner = ownerId ? parseInt(ownerId, 10) : undefined;
+
+    // Remove/restore is only allowed for the owner
+    if (viewOwner != null && viewOwner !== userId) {
+      throw new ForbiddenException();
+    }
+
+    const reason = this.garmentService.parseRemovalReason(body?.removalReason);
+    const occurredAt = this.parseOccurredAt(body?.occurredAt);
+    await this.garmentService.removeFromWardrobe(
+      id,
+      userId,
+      reason,
+      occurredAt,
+      body?.note,
+    );
+    const redirectSuffix = viewOwner ? `?ownerId=${viewOwner}` : '';
+    reply.header('HX-Redirect', `/wardrobe${redirectSuffix}`);
+    return reply.send();
+  }
+
+  private parseOccurredAt(raw?: string): Date | undefined {
+    if (!raw?.trim()) return undefined;
+    const parsed = new Date(raw.trim());
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }
 
   private async buildGarmentOutfits(
@@ -836,6 +954,26 @@ export class WardrobeController {
       value,
       label: this.garmentService.resolveArchiveReasonLabel(value, i18n) ?? value,
     }));
+  }
+
+  private buildRemovalReasons(i18n: I18nContext) {
+    return Object.values(RemovalReason).map((value) => ({
+      value,
+      label: this.garmentService.resolveRemovalReasonLabel(value, i18n) ?? value,
+    }));
+  }
+
+  private resolveHistoryActionLabel(
+    action: GarmentStatusAction,
+    i18n: I18nContext,
+  ): string {
+    const keyMap: Record<GarmentStatusAction, string> = {
+      [GarmentStatusAction.ARCHIVED]: 'lang.ARCHIVED',
+      [GarmentStatusAction.UNARCHIVED]: 'lang.UNARCHIVED',
+      [GarmentStatusAction.REMOVED]: 'lang.REMOVED',
+      [GarmentStatusAction.RESTORED]: 'lang.RESTORED',
+    };
+    return i18n.t(keyMap[action]);
   }
 
   @Post(':id/nobg')

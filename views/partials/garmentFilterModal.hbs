@@ -102,6 +102,27 @@
         </div>
       </div>
 
+      {{!-- Removed --}}
+      {{#if removalReasons.length}}
+      <div class="mb-5">
+        <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.REMOVED'}}</h4>
+        <label class="cursor-pointer flex items-center gap-2 mb-3">
+          <input type="checkbox" name="modal-removed" value="true" class="checkbox checkbox-sm"
+            {{#if search.removed}}checked{{/if}}>
+          <span class="text-sm">{{t 'lang.SHOW_REMOVED'}}</span>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          {{#each removalReasons}}
+          <label class="cursor-pointer">
+            <input type="radio" name="modal-removal-reason" value="{{this.value}}" class="hidden peer"
+              {{#ifEquals this.value ../search.removalReason}}checked{{/ifEquals}}>
+            <span class="badge badge-outline peer-checked:badge-neutral select-none">{{this.label}}</span>
+          </label>
+          {{/each}}
+        </div>
+      </div>
+      {{/if}}
+
     </div>
 
     <div class="modal-action mt-0 px-6 py-3 border-t border-base-300 bg-base-100 shrink-0">

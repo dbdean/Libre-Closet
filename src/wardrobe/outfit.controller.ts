@@ -361,13 +361,20 @@ export class OutfitController {
     @Query('returnToWeek') returnToWeek?: string,
   ) {
     const userId = this.userId(req);
-    const [outfit, garments, tagGroups, pickerContext] = await Promise.all([
+    const [outfit, allGarments, tagGroups, pickerContext] = await Promise.all([
       this.outfitService.findOne(id, userId),
-      this.garmentService.findAll(userId),
+      this.garmentService.findAll(userId, {
+        archived: 'true',
+        removed: 'true',
+      }),
       this.garmentService.findAllTagGroups(userId),
       this.buildPickerFilterContext(userId, i18n),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
+    const selectedSet = new Set(selectedGarmentIds);
+    const garments = allGarments.filter(
+      (g) => (!g.archived && !g.removed) || selectedSet.has(g.id),
+    );
     const outfitTags = formatTagsForView(outfit.tags.getItems(), '/outfits');
     const flatLay = buildFlatLayItems(outfit);
     const initialFlatLayItems = flatLay.items.map((item) => ({

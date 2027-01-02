@@ -20,7 +20,13 @@ const VALID_SORTS = new Set<string>([
   'category',
 ]);
 
-const SCALAR_FILTER_KEYS = ['keyword', 'archived', 'archiveReason'] as const;
+const SCALAR_FILTER_KEYS = [
+  'keyword',
+  'archived',
+  'archiveReason',
+  'removed',
+  'removalReason',
+] as const;
 const ARRAY_FILTER_KEYS = ['category', 'color', 'size', 'tag'] as const;
 const FILTER_KEYS = [...SCALAR_FILTER_KEYS, ...ARRAY_FILTER_KEYS] as const;
 
@@ -28,6 +34,8 @@ export interface SavedWardrobeFilters {
   keyword?: string;
   archived?: string;
   archiveReason?: string;
+  removed?: string;
+  removalReason?: string;
   category?: string[];
   color?: string[];
   size?: string[];

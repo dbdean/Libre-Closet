@@ -25,7 +25,7 @@
   {{#if garments.length}}
   <div class="flex flex-wrap gap-4 justify-center">
     {{#each garments}}
-    <a href="/wardrobe/{{this.id}}{{#if ../viewOwner}}?ownerId={{../viewOwner}}{{/if}}" class="card bg-base-100 w-40 sm:w-44 shadow-sm hover:shadow-md transition-shadow cursor-pointer {{#if this.archived}}opacity-50{{/if}}">
+    <a href="/wardrobe/{{this.id}}{{#if ../viewOwner}}?ownerId={{../viewOwner}}{{/if}}" class="card bg-base-100 w-40 sm:w-44 shadow-sm hover:shadow-md transition-shadow cursor-pointer {{#if this.archived}}opacity-50{{else if this.removed}}opacity-50{{/if}}">
       <figure class="aspect-square bg-base-200">
         {{#if this.photo}}
         <img src="/file/nobg/{{this.photo.fileName}}" alt="{{this.name}}" loading="lazy" decoding="async" class="object-cover w-full h-full" />
@@ -47,6 +47,10 @@
         {{#if this.archived}}
         <span class="badge badge-warning badge-xs mt-1">
           {{#if this.archiveReasonLabel}}{{this.archiveReasonLabel}}{{else}}{{t 'lang.ARCHIVED'}}{{/if}}
+        </span>
+        {{else if this.removed}}
+        <span class="badge badge-neutral badge-xs mt-1">
+          {{#if this.removalReasonLabel}}{{this.removalReasonLabel}}{{else}}{{t 'lang.REMOVED'}}{{/if}}
         </span>
         {{/if}}
       </div>
@@ -98,14 +102,25 @@
     </a>
     {{/each}}
     {{#if search.archiveReason}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{#if activeArchiveReasonLabel}}{{activeArchiveReasonLabel}}{{else}}{{search.archiveReason}}{{/if}} &times;
     </a>
     {{else if search.archived}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&removed={{search.removed}}&removalReason={{search.removalReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{t 'lang.ARCHIVED'}} &times;
+    </a>
+    {{/if}}
+    {{#if search.removalReason}}
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&removed={{search.removed}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      {{#if activeRemovalReasonLabel}}{{activeRemovalReasonLabel}}{{else}}{{search.removalReason}}{{/if}} &times;
+    </a>
+    {{else if search.removed}}
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}&archived={{search.archived}}&archiveReason={{search.archiveReason}}&sort={{search.sort}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+      class="badge badge-neutral badge-sm gap-1 cursor-pointer no-underline">
+      {{t 'lang.REMOVED'}} &times;
     </a>
     {{/if}}
     {{#each activeTags}}
@@ -131,6 +146,8 @@
     {{/each}}
     <input type="hidden" name="archived" id="active-archived" value="{{search.archived}}">
     <input type="hidden" name="archiveReason" id="active-archive-reason" value="{{search.archiveReason}}">
+    <input type="hidden" name="removed" id="active-removed" value="{{search.removed}}">
+    <input type="hidden" name="removalReason" id="active-removal-reason" value="{{search.removalReason}}">
     {{#each activeTags}}
     <input type="hidden" name="tag" value="{{this.raw}}" class="active-tag-input">
     {{/each}}
@@ -147,7 +164,7 @@
 </div>
 
 {{!-- Filter modal --}}
-{{> garmentFilterModal availableCategories=availableCategories colors=colors availableSizes=availableSizes tagGroups=tagGroups activeTagKeys=activeTagKeys archiveReasons=archiveReasons search=search}}
+{{> garmentFilterModal availableCategories=availableCategories colors=colors availableSizes=availableSizes tagGroups=tagGroups activeTagKeys=activeTagKeys archiveReasons=archiveReasons removalReasons=removalReasons search=search}}
 
 {{>dock}}
 
@@ -338,6 +355,8 @@
       openBtnId: 'open-filter-modal-btn',
       archivedInputId: 'active-archived',
       archiveReasonInputId: 'active-archive-reason',
+      removedInputId: 'active-removed',
+      removalReasonInputId: 'active-removal-reason',
       activeFilterKeys: {{{json activeFilterKeys}}} || {},
       initialAvailableFilters: {{{json initialAvailableFilters}}} || null,
       onClear: clearFilterPref,

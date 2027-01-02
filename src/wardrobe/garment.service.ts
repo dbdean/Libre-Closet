@@ -3,6 +3,7 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -10,6 +11,10 @@ import {
 } from '@nestjs/common';
 import { I18nContext } from 'nestjs-i18n';
 import { Garment } from '../dal/entity/garment.entity';
+import {
+  GarmentStatusAction,
+  GarmentStatusHistory,
+} from '../dal/entity/garment-status-history.entity';
 import { File } from '../dal/entity/file.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { Tag } from '../dal/entity/tag.entity';
@@ -22,6 +27,7 @@ import { SearchGarmentDto } from './dto/search-garment.dto';
 import { GarmentCategory } from './garment-category.enum';
 import { GarmentColor } from './garment-color.enum';
 import { ArchiveReason } from './archive-reason.enum';
+import { RemovalReason } from './removal-reason.enum';
 import { WardrobeShareService } from '../wardrobe-share/wardrobe-share.service';
 import {
   buildTagFilterConditions,
@@ -57,6 +63,8 @@ export class GarmentService {
     private readonly calendarRepository: EntityRepository<OutfitCalendar>,
     @InjectRepository(Tag)
     private readonly tagRepository: EntityRepository<Tag>,
+    @InjectRepository(GarmentStatusHistory)
+    private readonly historyRepository: EntityRepository<GarmentStatusHistory>,
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
     private readonly fileService: FileService,
@@ -196,6 +204,15 @@ export class GarmentService {
     viewOwner?: number,
   ): FilterQuery<Garment> {
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
+    const validRemovalReason = this.parseRemovalReason(dto.removalReason);
+    const statusConditions: FilterQuery<Garment> = validRemovalReason
+      ? { removed: true, removalReason: validRemovalReason }
+      : validArchiveReason
+        ? { archived: true, removed: false, archiveReason: validArchiveReason }
+        : {
+            ...(dto.archived !== 'true' ? { archived: false } : {}),
+            ...(dto.removed !== 'true' ? { removed: false } : {}),
+          };
     const parsedTags = this.parseTagStrings(dto.tag);
     const andConditions: FilterQuery<Garment>[] = [
       ...this.buildFieldFilterConditions('category', dto.category, false),
@@ -207,11 +224,7 @@ export class GarmentService {
     ];
 
     const searchConditions: FilterQuery<Garment> = {
-      ...(validArchiveReason
-        ? { archived: true, archiveReason: validArchiveReason }
-        : dto.archived !== 'true'
-          ? { archived: false }
-          : {}),
+      ...statusConditions,
       ...(andConditions.length > 0 ? { $and: andConditions } : {}),
       ...(dto.keyword
         ? {
@@ -478,6 +491,7 @@ export class GarmentService {
     availableTags: string[];
     noneTagNamespaces: string[];
     archiveReasons: string[];
+    removalReasons: string[];
   }> {
     const queryCache = new Map<string, Promise<Garment[]>>();
     const fetchForDto = (facetDto: SearchGarmentDto): Promise<Garment[]> => {
@@ -485,6 +499,8 @@ export class GarmentService {
         facetDto.keyword ?? '',
         facetDto.archived ?? '',
         facetDto.archiveReason ?? '',
+        facetDto.removed ?? '',
+        facetDto.removalReason ?? '',
         facetDto.category ?? '',
         facetDto.color ?? '',
         facetDto.size ?? '',
@@ -517,12 +533,14 @@ export class GarmentService {
       colorGarments,
       sizeGarments,
       archiveGarments,
+      removalGarments,
       ...nsGarmentLists
     ] = await Promise.all([
       fetchForDto({ ...dto, category: this.keepExcludedValues(dto.category) }),
       fetchForDto({ ...dto, color: this.keepExcludedValues(dto.color) }),
       fetchForDto({ ...dto, size: this.keepExcludedValues(dto.size) }),
       fetchForDto({ ...dto, archived: 'true', archiveReason: undefined }),
+      fetchForDto({ ...dto, removed: 'true', removalReason: undefined }),
       ...namespaces.map((ns) =>
         fetchForDto({
           ...dto,
@@ -544,6 +562,13 @@ export class GarmentService {
       ...new Set(
         archiveGarments
           .map((g) => g.archiveReason)
+          .filter((r): r is string => Boolean(r)),
+      ),
+    ];
+    const removalReasons = [
+      ...new Set(
+        removalGarments
+          .map((g) => g.removalReason)
           .filter((r): r is string => Boolean(r)),
       ),
     ];
@@ -578,6 +603,7 @@ export class GarmentService {
       availableTags: [...availableTagsSet],
       noneTagNamespaces,
       archiveReasons,
+      removalReasons,
     };
   }
 
@@ -594,6 +620,7 @@ export class GarmentService {
         'outfits.garments',
         'outfits.garments.photo',
         'tags',
+        'statusHistory',
       ],
     });
     if (!garment) throw new NotFoundException('Garment not found');
@@ -848,6 +875,15 @@ export class GarmentService {
     if ('archiveReason' in dto && garment.archived) {
       garment.archiveReason = this.parseArchiveReason(dto.archiveReason);
     }
+    if ('archivedAt' in dto && garment.archived) {
+      garment.archivedAt = dto.archivedAt ? new Date(dto.archivedAt) : undefined;
+    }
+    if ('removalReason' in dto && garment.removed) {
+      garment.removalReason = this.parseRemovalReason(dto.removalReason);
+    }
+    if ('removedAt' in dto && garment.removed) {
+      garment.removedAt = dto.removedAt ? new Date(dto.removedAt) : undefined;
+    }
     if ('tags' in dto && dto.tags !== undefined) {
       const tags = await this.resolveOrCreateTags(dto.tags, userId);
       garment.tags.set(tags);
@@ -946,6 +982,12 @@ export class GarmentService {
 
   async remove(id: number, userId?: number): Promise<void> {
     const garment = await this.findOne(id, userId);
+    if (garment.outfits.length > 0) {
+      throw new ConflictException(
+        'Garment is used in an outfit and must be removed instead of deleted',
+      );
+    }
+    await this.deleteOldPhoto(garment);
     await this.garmentRepository.getEntityManager().removeAndFlush(garment);
   }
 
@@ -953,23 +995,112 @@ export class GarmentService {
     id: number,
     userId?: number,
     reason?: ArchiveReason,
+    occurredAt?: Date,
+    note?: string,
   ): Promise<Garment> {
     const garment = await this.findOne(id, userId);
+    if (garment.removed) {
+      throw new BadRequestException(
+        'Cannot archive a removed garment; restore it first',
+      );
+    }
+    const eventDate = occurredAt ?? new Date();
+    const cleanNote = note?.trim() || undefined;
     if (garment.archived) {
       garment.archived = false;
       garment.archiveReason = undefined;
+      garment.archivedAt = undefined;
+      this.recordHistory(
+        garment,
+        GarmentStatusAction.UNARCHIVED,
+        undefined,
+        cleanNote,
+        eventDate,
+      );
     } else {
       garment.archived = true;
       garment.archiveReason = reason;
+      garment.archivedAt = eventDate;
+      this.recordHistory(
+        garment,
+        GarmentStatusAction.ARCHIVED,
+        reason,
+        cleanNote,
+        eventDate,
+      );
     }
     await this.garmentRepository.getEntityManager().flush();
     return garment;
+  }
+
+  async removeFromWardrobe(
+    id: number,
+    userId?: number,
+    reason?: RemovalReason,
+    occurredAt?: Date,
+    note?: string,
+  ): Promise<Garment> {
+    const garment = await this.findOne(id, userId);
+    const eventDate = occurredAt ?? new Date();
+    const cleanNote = note?.trim() || undefined;
+    if (garment.removed) {
+      garment.removed = false;
+      garment.removalReason = undefined;
+      garment.removedAt = undefined;
+      this.recordHistory(
+        garment,
+        GarmentStatusAction.RESTORED,
+        undefined,
+        cleanNote,
+        eventDate,
+      );
+    } else {
+      garment.removed = true;
+      garment.removalReason = reason;
+      garment.removedAt = eventDate;
+      garment.archived = false;
+      garment.archiveReason = undefined;
+      garment.archivedAt = undefined;
+      this.recordHistory(
+        garment,
+        GarmentStatusAction.REMOVED,
+        reason,
+        cleanNote,
+        eventDate,
+      );
+    }
+    await this.garmentRepository.getEntityManager().flush();
+    return garment;
+  }
+
+  private recordHistory(
+    garment: Garment,
+    action: GarmentStatusAction,
+    reason: string | undefined,
+    note: string | undefined,
+    occurredAt: Date,
+  ): void {
+    const entry = this.historyRepository.create({
+      garment: garment as any,
+      action,
+      reason,
+      note,
+      occurredAt,
+      createdAt: new Date(),
+    });
+    this.historyRepository.getEntityManager().persist(entry);
   }
 
   parseArchiveReason(input?: string): ArchiveReason | undefined {
     if (!input) return undefined;
     const valid = Object.values(ArchiveReason) as string[];
     return valid.includes(input) ? (input as ArchiveReason) : undefined;
+  }
+
+  parseRemovalReason(input?: string): RemovalReason | undefined {
+    if (!input) return undefined;
+    const valid = Object.values(RemovalReason) as string[];
+    return valid.includes(input) ? (input as RemovalReason) : undefined;
   }
 
   resolveArchiveReasonLabel(
@@ -979,13 +1110,45 @@ export class GarmentService {
     if (!reason) return undefined;
     const keyMap: Record<ArchiveReason, string> = {
       [ArchiveReason.IN_STORAGE]: 'lang.ARCHIVE_REASON_IN_STORAGE',
+      [ArchiveReason.LENT_OUT]: 'lang.ARCHIVE_REASON_LENT_OUT',
       [ArchiveReason.WISHLIST]: 'lang.ARCHIVE_REASON_WISHLIST',
-      [ArchiveReason.SOLD]: 'lang.ARCHIVE_REASON_SOLD',
-      [ArchiveReason.GIVEN_AWAY]: 'lang.ARCHIVE_REASON_GIVEN_AWAY',
-      [ArchiveReason.DISPOSED]: 'lang.ARCHIVE_REASON_DISPOSED',
+      [ArchiveReason.IN_REPAIR]: 'lang.ARCHIVE_REASON_IN_REPAIR',
+      [ArchiveReason.OTHER]: 'lang.ARCHIVE_REASON_OTHER',
     };
     const key = keyMap[reason as ArchiveReason];
     return key ? i18n.t(key) : reason;
+  }
+
+  resolveRemovalReasonLabel(
+    reason: RemovalReason | string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    const keyMap: Record<RemovalReason, string> = {
+      [RemovalReason.SOLD]: 'lang.REMOVAL_REASON_SOLD',
+      [RemovalReason.GIVEN_AWAY]: 'lang.REMOVAL_REASON_GIVEN_AWAY',
+      [RemovalReason.DONATED]: 'lang.REMOVAL_REASON_DONATED',
+      [RemovalReason.DISPOSED]: 'lang.REMOVAL_REASON_DISPOSED',
+      [RemovalReason.LOST]: 'lang.REMOVAL_REASON_LOST',
+      [RemovalReason.OTHER]: 'lang.REMOVAL_REASON_OTHER',
+    };
+    const key = keyMap[reason as RemovalReason];
+    return key ? i18n.t(key) : reason;
+  }
+
+  resolveHistoryReasonLabel(
+    action: GarmentStatusAction | string,
+    reason: string | undefined,
+    i18n: I18nContext,
+  ): string | undefined {
+    if (!reason) return undefined;
+    if (action === GarmentStatusAction.REMOVED) {
+      return this.resolveRemovalReasonLabel(reason, i18n);
+    }
+    if (action === GarmentStatusAction.ARCHIVED) {
+      return this.resolveArchiveReasonLabel(reason, i18n);
+    }
+    return reason;
   }
 
   private normalizeSize(input?: string): string | undefined {
