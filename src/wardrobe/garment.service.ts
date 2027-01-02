@@ -15,12 +15,6 @@ import {
   GarmentStatusAction,
   GarmentStatusHistory,
 } from '../dal/entity/garment-status-history.entity';
-import {
-  OutfitStatusAction,
-  OutfitStatusHistory,
-} from '../dal/entity/outfit-status-history.entity';
-import { OutfitArchiveReason } from './outfit-archive-reason.enum';
-import { OutfitRemovalReason } from './outfit-removal-reason.enum';
 import { File } from '../dal/entity/file.entity';
 import { OutfitCalendar } from '../dal/entity/outfit-calendar.entity';
 import { Tag } from '../dal/entity/tag.entity';
@@ -1044,7 +1038,6 @@ export class GarmentService {
         eventDate,
       );
     }
-    await this.syncAffectedOutfits(garment, eventDate);
     await this.garmentRepository.getEntityManager().flush();
     return garment;
   }
@@ -1085,101 +1078,8 @@ export class GarmentService {
         eventDate,
       );
     }
-    await this.syncAffectedOutfits(garment, eventDate);
     await this.garmentRepository.getEntityManager().flush();
     return garment;
-  }
-
-  private async syncAffectedOutfits(
-    garment: Garment,
-    occurredAt: Date,
-  ): Promise<void> {
-    const outfits = garment.outfits?.getItems?.() ?? [];
-    if (outfits.length === 0) return;
-
-    const em = this.garmentRepository.getEntityManager();
-    await em.populate(outfits, ['garments']);
-    const garmentLabel = garment.name?.trim() || `Garment #${garment.id}`;
-
-    for (const outfit of outfits) {
-      const items = outfit.garments.getItems();
-      const hasRemoved = items.some((g) => g.removed);
-      const hasArchived = items.some((g) => g.archived);
-
-      if (hasRemoved) {
-        if (!outfit.removed) {
-          outfit.removed = true;
-          outfit.removalReason = OutfitRemovalReason.GARMENT_REMOVED;
-          outfit.removedAt = occurredAt;
-          outfit.archived = false;
-          outfit.archiveReason = undefined;
-          outfit.archivedAt = undefined;
-          em.persist(
-            em.create(OutfitStatusHistory, {
-              outfit: outfit as any,
-              action: OutfitStatusAction.REMOVED,
-              reason: OutfitRemovalReason.GARMENT_REMOVED,
-              note: garmentLabel,
-              occurredAt,
-              createdAt: new Date(),
-            }),
-          );
-        }
-        continue;
-      }
-
-      if (
-        outfit.removed &&
-        outfit.removalReason === OutfitRemovalReason.GARMENT_REMOVED
-      ) {
-        outfit.removed = false;
-        outfit.removalReason = undefined;
-        outfit.removedAt = undefined;
-        em.persist(
-          em.create(OutfitStatusHistory, {
-            outfit: outfit as any,
-            action: OutfitStatusAction.RESTORED,
-            note: garmentLabel,
-            occurredAt,
-            createdAt: new Date(),
-          }),
-        );
-      }
-
-      if (!outfit.removed && hasArchived && !outfit.archived) {
-        outfit.archived = true;
-        outfit.archiveReason = OutfitArchiveReason.GARMENT_ARCHIVED;
-        outfit.archivedAt = occurredAt;
-        em.persist(
-          em.create(OutfitStatusHistory, {
-            outfit: outfit as any,
-            action: OutfitStatusAction.ARCHIVED,
-            reason: OutfitArchiveReason.GARMENT_ARCHIVED,
-            note: garmentLabel,
-            occurredAt,
-            createdAt: new Date(),
-          }),
-        );
-      } else if (
-        !outfit.removed &&
-        !hasArchived &&
-        outfit.archived &&
-        outfit.archiveReason === OutfitArchiveReason.GARMENT_ARCHIVED
-      ) {
-        outfit.archived = false;
-        outfit.archiveReason = undefined;
-        outfit.archivedAt = undefined;
-        em.persist(
-          em.create(OutfitStatusHistory, {
-            outfit: outfit as any,
-            action: OutfitStatusAction.UNARCHIVED,
-            note: garmentLabel,
-            occurredAt,
-            createdAt: new Date(),
-          }),
-        );
-      }
-    }
   }
 
   private recordHistory(

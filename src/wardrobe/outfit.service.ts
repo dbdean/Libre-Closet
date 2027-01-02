@@ -85,26 +85,8 @@ export class OutfitService {
     const trimmedKeyword = dto.keyword?.trim();
     const validArchiveReason = this.parseArchiveReason(dto.archiveReason);
     const validRemovalReason = this.parseRemovalReason(dto.removalReason);
-    const archivedFilter: FilterQuery<Outfit> =
-      dto.archived === 'true'
-        ? { archived: true }
-        : dto.archived === 'all'
-          ? {}
-          : { archived: false };
-    const removedFilter: FilterQuery<Outfit> =
-      dto.removed === 'true'
-        ? { removed: true }
-        : dto.removed === 'all'
-          ? {}
-          : { removed: false };
-    const statusConditions: FilterQuery<Outfit> = validRemovalReason
-      ? { removed: true, removalReason: validRemovalReason }
-      : validArchiveReason
-        ? { archived: true, archiveReason: validArchiveReason, ...removedFilter }
-        : { ...archivedFilter, ...removedFilter };
     const where: FilterQuery<Outfit> = {
       ...(userId != null ? { owner: { id: userId } } : { owner: null }),
-      ...statusConditions,
       ...(tagAndConditions.length > 0 ? { $and: tagAndConditions } : {}),
       ...(trimmedKeyword
         ? {
@@ -118,10 +100,42 @@ export class OutfitService {
         : {}),
     };
     const orderBy = this.resolveOrderBy(sort);
-    const outfits: OutfitWithSortLabel[] = await this.outfitRepository.find(
+    const allOutfits: OutfitWithSortLabel[] = await this.outfitRepository.find(
       where,
       { populate: ['garments', 'garments.photo', 'selfie', 'tags'], orderBy },
     );
+    const outfits = allOutfits.filter((outfit) => {
+      const status = this.getEffectiveStatus(outfit);
+      if (validRemovalReason) {
+        return status.removed && status.removalReason === validRemovalReason;
+      }
+      if (validArchiveReason) {
+        const matchesRemoved =
+          dto.removed === 'true'
+            ? status.removed
+            : dto.removed === 'all'
+              ? true
+              : !status.removed;
+        return (
+          status.archived &&
+          status.archiveReason === validArchiveReason &&
+          matchesRemoved
+        );
+      }
+      const matchesArchived =
+        dto.archived === 'true'
+          ? status.archived
+          : dto.archived === 'all'
+            ? true
+            : !status.archived;
+      const matchesRemoved =
+        dto.removed === 'true'
+          ? status.removed
+          : dto.removed === 'all'
+            ? true
+            : !status.removed;
+      return matchesArchived && matchesRemoved;
+    });
 
     if (
       sort === 'most_worn' ||
@@ -399,6 +413,44 @@ export class OutfitService {
     await this.fileService
       .delete(nobgFullFileName)
       .catch((err) => this.logger.warn(err));
+  }
+
+  getEffectiveStatus(outfit: Outfit): {
+    archived: boolean;
+    archiveReason?: OutfitArchiveReason;
+    removed: boolean;
+    removalReason?: OutfitRemovalReason;
+  } {
+    const garments = outfit.garments?.getItems?.() ?? [];
+    const hasRemovedGarment = garments.some((g) => g.removed);
+    const hasArchivedGarment = garments.some((g) => g.archived);
+
+    if (outfit.removed || hasRemovedGarment) {
+      return {
+        archived: false,
+        archiveReason: undefined,
+        removed: true,
+        removalReason:
+          outfit.removalReason ?? OutfitRemovalReason.GARMENT_REMOVED,
+      };
+    }
+
+    if (outfit.archived || hasArchivedGarment) {
+      return {
+        archived: true,
+        archiveReason:
+          outfit.archiveReason ?? OutfitArchiveReason.GARMENT_ARCHIVED,
+        removed: false,
+        removalReason: undefined,
+      };
+    }
+
+    return {
+      archived: false,
+      archiveReason: undefined,
+      removed: false,
+      removalReason: undefined,
+    };
   }
 
   async isWorn(id: number, userId?: number): Promise<boolean> {

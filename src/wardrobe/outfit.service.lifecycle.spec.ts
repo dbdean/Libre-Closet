@@ -175,23 +175,15 @@ describe('OutfitService lifecycle (archive, remove, delete)', () => {
     expect(em.removeAndFlush).toHaveBeenCalledWith(unwornOutfit);
   });
 
-  it('filters archived and removed outfits by default in findAll', async () => {
-    await service.findAll(10, 'newest', {});
-    expect(outfitRepo.find).toHaveBeenLastCalledWith(
-      { owner: { id: 10 }, archived: false, removed: false },
-      expect.any(Object),
-    );
+  it('filters archived and removed outfits live in findAll (including garment status)', async () => {
+    const active = { id: 1, archived: false, removed: false, garments: { getItems: () => [{ archived: false, removed: false }] } };
+    const archivedByGarment = { id: 2, archived: false, removed: false, garments: { getItems: () => [{ archived: true, removed: false }] } };
+    const removedByGarment = { id: 3, archived: false, removed: false, garments: { getItems: () => [{ archived: false, removed: true }] } };
+    outfitRepo.find.mockResolvedValue([active, archivedByGarment, removedByGarment]);
 
-    await service.findAll(10, 'newest', { archived: 'all' });
-    expect(outfitRepo.find).toHaveBeenLastCalledWith(
-      { owner: { id: 10 }, removed: false },
-      expect.any(Object),
-    );
-
-    await service.findAll(10, 'newest', { removed: 'true' });
-    expect(outfitRepo.find).toHaveBeenLastCalledWith(
-      { owner: { id: 10 }, archived: false, removed: true },
-      expect.any(Object),
-    );
+    expect((await service.findAll(10, 'newest', {})).map((o) => o.id)).toEqual([1]);
+    expect((await service.findAll(10, 'newest', { archived: 'all' })).map((o) => o.id)).toEqual([1, 2]);
+    expect((await service.findAll(10, 'newest', { archived: 'true' })).map((o) => o.id)).toEqual([2]);
+    expect((await service.findAll(10, 'newest', { removed: 'true' })).map((o) => o.id)).toEqual([3]);
   });
 });

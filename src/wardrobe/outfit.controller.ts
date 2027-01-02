@@ -124,25 +124,26 @@ export class OutfitController {
       const allWornDays = wornDatesMap.get(outfit.id) ?? [];
       const wornDays = allWornDays.slice(0, 3);
       const flatLay = buildFlatLayItems(outfit);
+      const status = this.outfitService.getEffectiveStatus(outfit);
       return {
         id: outfit.id,
         name: outfit.name,
         notes: outfit.notes,
         selfie: outfit.selfie,
         sortLabel: outfit.sortLabel,
-        archived: Boolean(outfit.archived),
-        archiveReason: outfit.archiveReason ?? null,
-        archiveReasonLabel: outfit.archiveReason
+        archived: status.archived,
+        archiveReason: status.archiveReason ?? null,
+        archiveReasonLabel: status.archiveReason
           ? this.outfitService.resolveArchiveReasonLabel(
-              outfit.archiveReason,
+              status.archiveReason,
               i18n,
             )
           : null,
-        removed: Boolean(outfit.removed),
-        removalReason: outfit.removalReason ?? null,
-        removalReasonLabel: outfit.removalReason
+        removed: status.removed,
+        removalReason: status.removalReason ?? null,
+        removalReasonLabel: status.removalReason
           ? this.outfitService.resolveRemovalReasonLabel(
-              outfit.removalReason,
+              status.removalReason,
               i18n,
             )
           : null,
@@ -413,8 +414,22 @@ export class OutfitController {
         ),
       }));
 
+    const status = this.outfitService.getEffectiveStatus(outfit);
+    const effectiveOutfit = {
+      ...outfit,
+      id: outfit.id,
+      name: outfit.name,
+      notes: outfit.notes,
+      shareableId: outfit.shareableId,
+      selfie: outfit.selfie,
+      archived: status.archived,
+      archiveReason: status.archiveReason,
+      removed: status.removed,
+      removalReason: status.removalReason,
+    };
+
     return {
-      outfit,
+      outfit: effectiveOutfit,
       garments,
       hasFlatLay: flatLay.hasFlatLay,
       flatLayItems: flatLay.items,
@@ -423,7 +438,7 @@ export class OutfitController {
       canHardDelete: wornDaysCount === 0,
       outfitTags,
       archiveReasonLabel: this.outfitService.resolveArchiveReasonLabel(
-        outfit.archiveReason,
+        status.archiveReason,
         i18n,
       ),
       archivedAtLabel: outfit.archivedAt
@@ -434,7 +449,7 @@ export class OutfitController {
           })
         : null,
       removalReasonLabel: this.outfitService.resolveRemovalReasonLabel(
-        outfit.removalReason,
+        status.removalReason,
         i18n,
       ),
       removedAtLabel: outfit.removedAt

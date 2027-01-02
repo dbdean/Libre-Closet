@@ -149,9 +149,12 @@ export class CalendarService {
   async findOutfitsForUser(userId?: number): Promise<Outfit[]> {
     const ownerWhere =
       userId != null ? { owner: { id: userId } } : { owner: null };
-    return this.outfitRepository.find(
+    const outfits = await this.outfitRepository.find(
       { ...ownerWhere, archived: false, removed: false },
       { populate: ['garments', 'garments.photo'] },
+    );
+    return outfits.filter(
+      (o) => !o.garments.getItems().some((g) => g.archived || g.removed),
     );
   }
 
