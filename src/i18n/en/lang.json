@@ -274,6 +274,9 @@
   "PLANNED": "Planned",
   "ASSIGN_DAY": "Add",
   "REMOVE": "Remove",
+  "CALENDAR_PREV_WEEK": "Previous week",
+  "CALENDAR_NEXT_WEEK": "Next week",
+  "CALENDAR_TODAY": "Today",
   "validation": {
     "IS_EMAIL": "Please provide a valid email address",
     "MIN_PASSWORD_LENGTH": "Password must be at least 8 characters long",

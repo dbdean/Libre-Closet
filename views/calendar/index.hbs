@@ -1,6 +1,33 @@
 {{>navbar}}
 
 <main class="p-4 pt-20 pb-24">
+  {{!-- Week navigation bar --}}
+  <div class="flex items-center justify-between gap-2 mb-3">
+    <a
+      href="/calendar?week={{prevWeekParam}}"
+      class="btn btn-sm btn-ghost gap-1"
+      aria-label="{{t 'lang.CALENDAR_PREV_WEEK'}}"
+    >
+      <span aria-hidden="true">‹</span>
+      <span class="hidden sm:inline">{{t 'lang.CALENDAR_PREV_WEEK'}}</span>
+    </a>
+    <div class="flex items-center gap-2 min-w-0">
+      <h1 class="text-sm sm:text-base font-semibold truncate">{{weekLabel}}</h1>
+      <a
+        href="/calendar"
+        class="btn btn-xs btn-ghost text-base-content/60 shrink-0"
+      >{{t 'lang.CALENDAR_TODAY'}}</a>
+    </div>
+    <a
+      href="/calendar?week={{nextWeekParam}}"
+      class="btn btn-sm btn-ghost gap-1"
+      aria-label="{{t 'lang.CALENDAR_NEXT_WEEK'}}"
+    >
+      <span class="hidden sm:inline">{{t 'lang.CALENDAR_NEXT_WEEK'}}</span>
+      <span aria-hidden="true">›</span>
+    </a>
+  </div>
+
   {{!-- Responsive grid: 1 col → 2 col (400px+) → 4 col (lg) → 8 col horizontal
   (2xl) --}}
   <div
