@@ -48,6 +48,8 @@ export function initOutfitFlatLay({ initialItems = [] } = {}) {
     category: it.category || 'other',
     name: it.name || `Garment #${it.garmentId}`,
     photo: it.photo || null,
+    archived: Boolean(it.archived),
+    removed: Boolean(it.removed),
     position: {
       x: clamp(Number(it.position?.x ?? 500), 0, 1000),
       y: clamp(Number(it.position?.y ?? 500), 0, 1000),
