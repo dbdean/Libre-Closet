@@ -146,8 +146,8 @@ export class OutfitController {
     const [outfit, allGarments] = await Promise.all([
       this.outfitService.findOne(id, this.userId(req)),
       this.garmentService.findAll(this.userId(req), {
-        archived: 'true',
-        removed: 'true',
+        archived: 'all',
+        removed: 'all',
       }),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
