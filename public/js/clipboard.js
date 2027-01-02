@@ -50,7 +50,10 @@
   };
 
   window.copyShareLink = async function copyShareLink(button) {
-    const text = button?.dataset?.copyText || '';
+    const copyPath = button?.dataset?.copyPath || '';
+    const text = copyPath
+      ? `${window.location.origin}${copyPath}`
+      : button?.dataset?.copyText || '';
     const copiedMsg = button?.dataset?.copiedMsg || 'Copied!';
     if (!text) return;
 
