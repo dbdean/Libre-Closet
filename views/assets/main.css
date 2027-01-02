@@ -31,6 +31,16 @@ and response bandwidth/latency. */
 .cal-today    { background-color: var(--color-primary); color: var(--color-primary-content); font-weight: 700; }
 .cal-in-week  { color: var(--color-primary); background-color: color-mix(in oklch, var(--color-primary) 12%, transparent); font-weight: 600; }
 .cal-out-month { color: color-mix(in oklch, var(--color-base-content) 25%, transparent); }
+
+/* ── Garment lifecycle visual states ───────────────────────────────────── */
+.garment-archived-img {
+  filter: grayscale(1) brightness(1.25) contrast(0.85);
+  opacity: 0.6;
+}
+.garment-removed-img {
+  filter: grayscale(1) brightness(1.35) contrast(0.85) sepia(1) hue-rotate(-55deg) saturate(3);
+  opacity: 0.65;
+}
 /* 
  * pulltorefresh.js styling to pin refresh UI elements
  * under navbar and match the daisyui theme  

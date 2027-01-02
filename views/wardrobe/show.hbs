@@ -20,7 +20,7 @@
         <img
           src="/file/nobg/{{garment.photo.fileName}}"
           alt="{{garment.name}}"
-          class="object-cover w-full h-full {{#if canEdit}}cursor-pointer{{/if}} {{#if garment.archived}}grayscale opacity-65{{else if garment.removed}}grayscale opacity-65{{/if}}"
+          class="object-cover w-full h-full {{#if canEdit}}cursor-pointer{{/if}} {{#if garment.archived}}garment-archived-img{{else if garment.removed}}garment-removed-img{{/if}}"
           {{#if canEdit}}data-garment-photo-trigger title="Edit mask or replace photo"{{/if}}
         />
         {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason size="lg"}}
@@ -473,7 +473,7 @@
               <img
                 src="/file/nobg/{{this.photo.fileName}}"
                 alt="{{this.name}}"
-                class="size-12 rounded object-cover {{#if this.archived}}grayscale opacity-65{{else if this.removed}}grayscale opacity-65{{/if}}"
+                class="size-12 rounded object-cover {{#if this.archived}}garment-archived-img{{else if this.removed}}garment-removed-img{{/if}}"
               />
               {{else}}
               <div class="size-12 rounded bg-base-200 flex items-center justify-center">

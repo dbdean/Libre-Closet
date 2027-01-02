@@ -9,15 +9,14 @@
     alt="{{garment.name}}"
     loading="lazy"
     decoding="async"
-    class="block w-full aspect-square object-contain drop-shadow-sm {{#if garment.archived}}grayscale opacity-65{{/if}}"
-    {{#if garment.removed}}style="filter: grayscale(1) sepia(0.4) hue-rotate(-35deg) saturate(1.8); opacity: 0.65;"{{/if}}
+    class="block w-full aspect-square object-contain drop-shadow-sm {{#if garment.archived}}garment-archived-img{{else if garment.removed}}garment-removed-img{{/if}}"
   />
   {{else}}
   <div class="aspect-square rounded-box bg-base-300/90 flex items-center justify-center text-[10px] text-base-content/50 text-center p-1">
     {{garment.name}}
   </div>
   {{/if}}
-  {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason size="sm" noTint=true}}
+  {{> garmentStatusOverlay archived=garment.archived archiveReason=garment.archiveReason removed=garment.removed removalReason=garment.removalReason flatlay=true scale=scale rotation=rotation}}
 </div>
 {{/each}}
 {{#if selfie}}
